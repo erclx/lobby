@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Press `Alt+L`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest input that shows the problem. Paste it, or link a repository or gist.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The Lobby release you ran, from the Extensions view.
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: VS Code version
+      description: Help, then About.
+      placeholder: 1.151.1
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 with WSL, macOS 26.1, Ubuntu 24.04
+    validations:
+      required: true

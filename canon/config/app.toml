@@ -1,0 +1,79 @@
+# How canon runs, checks, and reviews this app. Nothing is on until you
+# uncomment a table and its keys. Every key: canon docs app-config
+
+# How app-drive, ui-film, and review-ui start and open the app.
+# [drive]
+
+# The command that installs, builds, and serves the app.
+# launch = "bun run build && bun run preview"
+
+# A fixture path to load before serving.
+# data = "fixtures/demo"
+
+# Who uses the app. A drive runs every goal as each one.
+# personas = ["a person in the browser"]
+
+# The path or address that opens the app's start state.
+# access = "/"
+
+# Scenario files a drive runs first.
+# scripts = ["canon/drive/basics.md"]
+
+# Where a drive puts the mock of a finding its copy cannot host.
+# proposals = ".canon/proposals"
+
+# The board project and home folder a drive draws in.
+# board-project = "drive-<nn>"
+# board-folder = "Drives"
+
+# A process the app needs beside launch, and the goals it serves.
+# [drive.services.assistant]
+
+# launch = "bun run assistant"
+# goals = ["Ask the assistant about a board"]
+
+# Folders a running preview saves into, copied fresh for each review.
+# [preview]
+# writes = ["fixtures/demo"]
+
+# Paths inside writes that a rebuild leaves as the server wrote them.
+# keep = ["fixtures/demo/.run"]
+
+# The command that lays demo state into the copy.
+# seed = ["bun", "scripts/seed.ts"]
+
+# The variable the server reads for the copy's root.
+# env = "CANON_PREVIEW_ROOT"
+
+# Installs a pinned checkout of the head, so a pass serves from it.
+# install = ["bun", "install"]
+
+# A fresh server per review pass, and the port it takes.
+# serve = ["bun", "run", "preview"]
+# port = 4173
+
+# What must answer before a local preview link is posted.
+# [health]
+# paths = ["/api/health"]
+
+# Folders whose server has no health path.
+# page-only = ["web"]
+
+# Files that count as a visible change, and files that do not.
+[painted]
+
+# VS Code draws the list from this code, so canon cannot tell by the file type.
+paths = ["src/**/*.ts"]
+
+# Add a folder here once nothing in it can show on screen.
+exclude = ["src/cli/**"]
+
+# Other files a filmed reel depends on.
+# reel-inputs = ["bun.lock"]
+
+# Screen sizes the app supports. Without this table, all three.
+# [device-classes]
+# default = ["phone", "tablet", "desktop"]
+
+# Why, required whenever default is set.
+# why = "Every surface is responsive"

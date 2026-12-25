@@ -1,0 +1,50 @@
+---
+title: Window tests
+description: How a change is tested and photographed in a real VS Code window, and where the pictures are kept
+---
+
+# Window tests
+
+## Overview
+
+Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work.
+
+The first run downloads VS Code, about 350 MB, into `~/.cache/vscode-test`. Later runs take a few seconds a test.
+
+## Layout
+
+### `e2e/`
+
+Holds the specs, one per part of the product.
+
+### `e2e/capture/`
+
+Holds the screenshot script and its cases. A test says whether something works, and a picture shows whether it looks right. `bun run screenshot` brings a window to each case's state and takes the side bar in dark and light.
+
+Each part of the product has its own file under `cases/`, listed in `screenshot.ts`. A change that adds a state adds its case.
+
+### `e2e/evidence/`
+
+Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.png`. They are committed, so a pull request shows what changed on screen, and `canon pr evidence` sets the old and new side by side. `[painted]` in `canon/config/app.toml` names the code that can move them, so canon asks for new pictures when that code changes.
+
+### `e2e/support/`
+
+Holds `window.ts`, which starts VS Code and hands a spec its window. It pins the VS Code version, so a new release never breaks a run by surprise.
+
+### `test-results/`
+
+Holds what a run leaves, and git ignores it. Each test gets a folder with its pictures and a clip of the whole run, and the next run replaces them.
+
+## Gotchas
+
+- `xvfb-run` has to be installed on Linux.
+- Tests run one at a time. Two windows on one hidden screen take the keyboard from each other, which moves the focus outline in a picture.
+- Take the committed pictures on Linux or WSL, since fonts differ between systems and every picture would change.
+
+### Playwright and VS Code
+
+VS Code is an Electron app, which Playwright drives in ways a web page never meets.
+
+- Playwright reads a badge only through its `::after` content, since VS Code draws the number in CSS.
+- Playwright calls its support for Electron apps experimental, so a new version of it can change how a window starts.
+- VS Code's own variables, such as `VSCODE_*`, tie a new window to the one the test ran from. The fixture drops them.

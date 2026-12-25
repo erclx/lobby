@@ -1,0 +1,74 @@
+name: Verify
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: 🛡️ Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check Formatting
+        run: bun run check:format
+
+      - name: Check Types
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Unit Tests
+        run: bun run test:run
+
+      - name: Build
+        run: bun run build
+
+  window:
+    name: 🎭 Window Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Cache VS Code
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/vscode-test
+          key: vscode-${{ runner.os }}-${{ hashFiles('e2e/support/window.ts') }}
+
+      - name: Window Tests
+        run: bun run test:window
+
+      - name: Upload Pictures and Clips
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-results
+          path: test-results/
+          retention-days: 7

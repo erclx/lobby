@@ -1,0 +1,39 @@
+name: Phase Label Gate
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches:
+      - main
+  # pull_request_review carries no branches filter GitHub Actions reads, so the
+  # base ref is checked in the job's own `if:` below instead.
+  pull_request_review:
+    types: [submitted, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phase-label-gate:
+    name: 🏷️ Phase Label Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Dependabot bodies carry upstream release notes that read as phase labels
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'renovate[bot]' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.base.ref == 'main')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The release-type warning diffs a pull request against the trunk's merge base,
+          # and a review carries no title, so only pull_request pays for history
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: blob:none
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Scan the pull request or review for a phase label, a board identifier, or a session link
+        run: bunx -y @erclx/canon labels scan --event "$GITHUB_EVENT_PATH"
