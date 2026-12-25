@@ -1,0 +1,14 @@
+import { expect } from '@playwright/test'
+
+import { goToLobby, lobbySection } from '../../support/lobby'
+import type { CaptureCase } from '../capture-case'
+
+export const SECTION_CASES: readonly CaptureCase[] = [
+  {
+    name: 'folded',
+    arrange: async (window) => {
+      await expect(lobbySection(window)).toBeVisible()
+    },
+  },
+  { name: 'empty', arrange: goToLobby },
+]

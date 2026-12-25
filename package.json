@@ -1,0 +1,106 @@
+{
+  "name": "lobby",
+  "displayName": "Lobby",
+  "description": "Switch between your VS Code projects, and see where Claude Code is waiting.",
+  "version": "0.0.0",
+  "publisher": "erclx",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/erclx/lobby.git"
+  },
+  "homepage": "https://github.com/erclx/lobby",
+  "icon": "assets/icon.png",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "projects",
+    "switcher",
+    "windows",
+    "claude",
+    "vim"
+  ],
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.cjs",
+  "bin": {
+    "lobby": "dist/lobby.cjs"
+  },
+  "files": [
+    "dist",
+    "assets/icon.png",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "lobby.list",
+          "name": "Lobby"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "lobby.list",
+        "contents": "The projects you switch between will show here."
+      }
+    ],
+    "commands": [
+      {
+        "command": "lobby.focusTheList",
+        "title": "Focus the list",
+        "category": "Lobby"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "lobby.focusTheList",
+        "key": "alt+l"
+      }
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --max-warnings 0",
+    "lint:fix": "oxlint --fix --max-warnings 0",
+    "test": "vitest",
+    "test:run": "vitest run --reporter=verbose",
+    "test:window": "bun run package && bun scripts/window-test.ts --project window",
+    "screenshot": "bun run package && bun scripts/window-test.ts --project screenshot",
+    "build": "esbuild extension=src/extension.ts lobby=src/cli/main.ts --bundle --platform=node --target=node22 --format=cjs --external:vscode --outdir=dist --out-extension:.js=.cjs",
+    "vscode:prepublish": "bun run build",
+    "package": "vsce package --no-dependencies --allow-unused-files-pattern --out lobby.vsix",
+    "prepare": "husky",
+    "check": "bun scripts/verify.ts",
+    "check:changed": "bun scripts/verify.ts --changed",
+    "check:format": "oxfmt --check .",
+    "format": "oxfmt ."
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22",
+    "@types/vscode": "1.150.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint-plugin-check-file": "^3.3.2",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "husky": "^9.1.7",
+    "ovsx": "^1.5.0",
+    "oxfmt": "0.72.0",
+    "oxlint": "1.87.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,33 @@
+# Labels git-pr adds to a pull request, by path prefix.
+# Create them with canon labels sync. Every key: canon docs config
+
+[domains]
+tooling = [
+  ".github/",
+  ".husky/",
+  "scripts/",
+  ".gitignore",
+  ".lintstagedrc",
+  ".oxfmtrc.json",
+  ".prettierignore",
+  "commitlint.config.js",
+  "package.json",
+  "bun.lock",
+  "canon/config/",
+]
+claude = [".claude/", "CLAUDE.md"]
+extension = ["src/", "assets/", "tsconfig.json", "vitest.config.ts"]
+window-tests = ["e2e/", "playwright.config.ts"]
+docs = [
+  "README.md",
+  "CONTRIBUTING.md",
+  "docs/",
+  "canon/REQUIREMENTS.md",
+  "canon/DESIGN.md",
+  "canon/context/",
+]
+
+# Paths deliberately left unlabelled, keyed by the reason.
+[declined]
+# Release automation opens its own pull request and applies its own label.
+release-managed = ["CHANGELOG.md", ".release-please-manifest.json"]

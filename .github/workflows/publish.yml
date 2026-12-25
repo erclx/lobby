@@ -1,0 +1,127 @@
+name: Publish
+
+# Started by hand until the first release is out on both stores, since Open VSX
+# trusts a workflow only for an extension that already has a version there
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, such as v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: 📦 Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify the version matches the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "v$(jq -r .version package.json)" = "$TAG"
+
+      # Packages the extension and tests that exact file
+      - name: Window Tests
+        run: bun run test:window
+
+      - name: Upload Package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: lobby.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  marketplace:
+    name: 🚀 VS Code Marketplace
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download Package
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - name: Publish
+        run: bunx vsce publish --oidc --packagePath lobby.vsix
+
+  open-vsx:
+    name: 🚀 Open VSX
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download Package
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - name: Publish
+        run: bunx ovsx publish lobby.vsix --trusted-publishing
+
+  github-release:
+    name: 🏷️ GitHub Release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Package
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      # release-please made the release, and clobber lets a failed run start over
+      - name: Attach Package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" lobby.vsix --clobber
