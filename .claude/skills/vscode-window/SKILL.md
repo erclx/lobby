@@ -10,13 +10,14 @@ A change that reads right in the code can still act wrong in VS Code, such as a 
 ## Steps
 
 1. Name what a person should see or be able to do after the change, in one sentence. That sentence is the test's name.
-2. Write the test in the `e2e/` spec for that part of the product, importing `test` from `e2e/support/window.ts`. It hands over a VS Code window with Lobby installed.
-3. Act with `window.keyboard` and `window.mouse`, and find a row by its role and name.
-4. Assert what changed on screen, then take a picture into `testInfo.outputPath()`.
-5. Run it with `bun run test:window -- --grep "<the test's name>"`.
-6. Open the pictures and look at them. A passing test does not say the row looks right.
-7. Break the change on purpose, see the test fail, and put it back.
-8. Add a case to `e2e/capture/cases/` for each new state, run `bun run screenshot`, and commit the pictures that moved.
+2. For a change new to you, run `bun run dev` and click around the page it prints with `canon browser`, to see what to prove. Going back to an open project and lining up work in the test alone.
+3. Write the test in the `e2e/` spec for that part of the product, importing `test` from `e2e/support/window.ts`. It hands over a VS Code window with Lobby installed.
+4. Act with `window.keyboard` and `window.mouse`, and find a row by its role and name.
+5. Assert what changed on screen, then take a picture into `testInfo.outputPath()`.
+6. Run it with `bun run test:window -- --grep "<the test's name>"`.
+7. Open the pictures and look at them. A passing test does not say the row looks right.
+8. Break the change on purpose, see the test fail, and put it back.
+9. Add a case to `e2e/capture/cases/` for each new state, run `bun run screenshot`, and commit the pictures that moved.
 
 ## Handing over
 

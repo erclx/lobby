@@ -57,6 +57,7 @@ These hold in VS Code 1.151.1, each seen in a real window or read in its source.
 
 VS Code decides these, whatever the extension asks for.
 
+- In a folder nobody has trusted, VS Code turns an extension off unless its `package.json` says it works there. Lobby says so.
 - A new section always starts folded, at the bottom of the Explorer.
 - A badge holds two characters, and a selected row loses its tint while the list has focus.
 - A folded section hides its description, so a count has to go in the title.

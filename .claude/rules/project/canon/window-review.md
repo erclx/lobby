@@ -12,5 +12,6 @@ description: Prove and review a visible change in a real VS Code window, in plac
 ## Reviewing one
 
 - As the reviewer, run `bun run test:window` at the pull request's head yourself, and open every changed picture under `e2e/evidence/`.
-- Say in the review what you saw in the window, and what the run did not cover, such as macOS.
+- When the change shows on screen, run `bun run dev` at that head and click through it with `canon browser`.
+- Say in the review what you saw in the window and on the page, and what the run did not cover, such as macOS.
 - When `src/` changed and no picture moved, run `bun run screenshot` to confirm it, then waive each path canon lists as uncaptured with that reason.

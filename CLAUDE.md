@@ -12,6 +12,7 @@ A VS Code extension that lists your projects, switches between their windows, an
 ## Commands
 
 - Run `bun run check:changed` to verify before a push, the gate the pre-push hook runs, and `bun run check` for the full run by hand. Neither writes, so run `bun run format` to fix before committing.
+- Run `bun run dev` to open Lobby on localhost with made-up projects and click around.
 - Run `bun run test:window` to prove a change in a real VS Code window. Neither check runs it.
 - Run `bun run screenshot` after a change to how Lobby looks, and commit the pictures it moves.
 - Run `bun run package` to build `lobby.vsix`, the file VS Code installs.
