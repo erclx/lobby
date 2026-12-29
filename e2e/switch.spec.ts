@@ -9,10 +9,12 @@ import { listenAsWindow, windowsFolder } from '../src/windows/socket'
 import {
   goToRow,
   inputBox,
+  keyboardInTerminal,
   keyboardRow,
   lobbySection,
   message,
   openAndLose,
+  openTerminal,
   projectRow,
 } from './support/lobby'
 import { type Desktop, expect, test } from './support/window'
@@ -30,25 +32,6 @@ async function expectFileOpen(window: Page): Promise<void> {
   await expect(
     window.locator('.part.editor .monaco-editor').locator('*:focus'),
   ).toBeAttached({ timeout: 20_000 })
-}
-
-function terminal(window: Page): Locator {
-  return window.locator('.part.panel .xterm')
-}
-
-/** The terminal in the panel, when the keyboard is in it. */
-function keyboardInTerminal(window: Page): Locator {
-  return terminal(window).locator('*:focus')
-}
-
-/**
- * Opens a terminal and clicks into it. The key alone leaves the keyboard where
- * it was when VS Code is still looking for the machine's shells.
- */
-async function openTerminal(window: Page): Promise<void> {
-  await window.keyboard.press('Control+Backquote')
-  await terminal(window).click({ timeout: 20_000 })
-  await expect(keyboardInTerminal(window)).toBeAttached()
 }
 
 /** Runs the command from the Command Palette and picks a project in its box. */

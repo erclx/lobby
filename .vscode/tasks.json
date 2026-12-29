@@ -12,7 +12,11 @@
         "folder-missing",
         "same-name",
         "not-listed",
-        "icons"
+        "icons",
+        "waiting",
+        "counts-off",
+        "slow-counts",
+        "no-claude"
       ],
       "default": "empty"
     }

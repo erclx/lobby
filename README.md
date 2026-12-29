@@ -12,7 +12,7 @@ Switch between your VS Code projects, and see where Claude Code is waiting.
 </div>
 
 > [!NOTE]
-> Lobby is being built and has no release yet. This version keeps your projects in one list that every window shows, and a click takes you to any of them.
+> Lobby is being built and has no release yet. This version keeps your projects in one list that every window shows, takes you to any of them with a click, and counts who waits in each.
 
 ## What it will do
 

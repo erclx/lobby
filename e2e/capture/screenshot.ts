@@ -7,11 +7,13 @@ import { expect, test, THEME_NAMES } from '../support/window'
 import type { CaptureCase } from './capture-case'
 import { LIST_CASES } from './cases/list'
 import { SECTION_CASES } from './cases/section'
+import { WAITING_CASES } from './cases/waiting'
 
 /** One folder of pictures per part of the product, each with its own cases file. */
 const PARTS: Readonly<Record<string, readonly CaptureCase[]>> = {
   list: LIST_CASES,
   section: SECTION_CASES,
+  waiting: WAITING_CASES,
 }
 
 /** Waits for two equal pictures in a row, so nothing is caught half drawn. */

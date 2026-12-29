@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -105,6 +112,80 @@ describe('situation', () => {
       new RegExp(`^(\\$ )+${farewell}$`),
     )
     expect(await readdir(home)).not.toContain('.bash_history')
+  })
+
+  // The window tests cover it on Windows, which has no Bash of its own
+  describe.skipIf(process.platform === 'win32')('claude', () => {
+    /** Runs `claude` the way a login shell in the situation finds it. */
+    function askClaude(env: Record<string, string>) {
+      const { stdout } = spawnSync(
+        env.SHELL ?? '',
+        ['-ilc', 'echo ASKED; command -v claude && claude agents --json --all'],
+        { env: { ...process.env, ...env }, encoding: 'utf8' },
+      )
+      // Ubuntu greets a login shell first, once per home folder
+      return stdout.split('ASKED\n')[1]
+    }
+
+    /** A folder holding a `claude` that would answer with real sessions. */
+    async function placeRealClaude(): Promise<string> {
+      const folder = path.join(home, 'real')
+      await mkdir(folder)
+      await writeFile(path.join(folder, 'claude'), '#!/bin/sh\necho real\n', {
+        mode: 0o755,
+      })
+      return [folder, process.env.PATH].join(path.delimiter)
+    }
+
+    it('answers with nobody unless a situation says otherwise', async () => {
+      const { env } = await buildSituation(
+        'projects',
+        home,
+        await placeRealClaude(),
+      )
+
+      expect(askClaude(env)).toBe(`${path.join(home, 'bin/claude')}\n[]`)
+    })
+
+    it('answers with sessions that wait, in the fields of the real one', async () => {
+      const { env } = await buildSituation('waiting', home)
+
+      const answer = askClaude(env)?.split('\n')[1] ?? ''
+
+      expect(JSON.parse(answer)).toContainEqual({
+        cwd: path.join(home, 'repos/bravo'),
+        kind: 'background',
+        state: 'blocked',
+        startedAt: expect.any(Number),
+      })
+    })
+
+    it('answers with a real one beside the programs it needs', async () => {
+      const shared = path.join(home, 'shared')
+      await mkdir(shared)
+      await Promise.all(
+        ['/bin/cat', '/usr/bin/dirname'].map((program) =>
+          symlink(program, path.join(shared, path.basename(program))),
+        ),
+      )
+      await writeFile(path.join(shared, 'claude'), '#!/bin/sh\necho real\n', {
+        mode: 0o755,
+      })
+
+      const { env } = await buildSituation('projects', home, shared)
+
+      expect(askClaude(env)).toBe(`${path.join(home, 'bin/claude')}\n[]`)
+    })
+
+    it('is nowhere to be found when it is missing', async () => {
+      const { env } = await buildSituation(
+        'no-claude',
+        home,
+        await placeRealClaude(),
+      )
+
+      expect(askClaude(env)).toBe('')
+    })
   })
 
   it('writes no list for a first run', async () => {

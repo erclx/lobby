@@ -6,6 +6,7 @@ import { registerCommands } from './list/commands'
 import { showFirstRun } from './list/first-run'
 import { createStore, listFolder } from './list/store'
 import { createListView } from './list/view'
+import { createNumbers } from './waiting/numbers'
 import { createSwitcher, thisWindow } from './windows/go'
 import { answerFolders, createRoster } from './windows/roster'
 import { listenAsWindow, windowsFolder } from './windows/socket'
@@ -38,6 +39,11 @@ export async function activate(
     switcher,
     view,
     switcher.onDidChange(() => view.redraw()),
+    createNumbers(view, switcher, {
+      platform: process.platform,
+      home: homedir(),
+      env: process.env,
+    }),
     ...registerCommands(store, view, switcher),
     vscode.commands.registerCommand(
       'lobby.focusTheList',
