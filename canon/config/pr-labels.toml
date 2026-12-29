@@ -6,6 +6,7 @@
 "area: tooling" = [
   ".github/",
   ".husky/",
+  ".vscode/",
   "scripts/",
   ".gitignore",
   ".lintstagedrc",

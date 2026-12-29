@@ -6,9 +6,10 @@ import type { CaptureCase } from '../capture-case'
 export const SECTION_CASES: readonly CaptureCase[] = [
   {
     name: 'folded',
+    situation: 'empty',
     arrange: async (window) => {
       await expect(lobbySection(window)).toBeVisible()
     },
   },
-  { name: 'empty', arrange: goToLobby },
+  { name: 'empty', situation: 'empty', arrange: goToLobby },
 ]

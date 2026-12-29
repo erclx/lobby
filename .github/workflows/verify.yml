@@ -60,7 +60,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/vscode-test
-          key: vscode-${{ runner.os }}-${{ hashFiles('e2e/support/window.ts') }}
+          key: vscode-${{ runner.os }}-${{ hashFiles('e2e/support/vscode.ts') }}
 
       - name: Window Tests
         run: bun run test:window

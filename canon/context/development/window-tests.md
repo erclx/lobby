@@ -21,7 +21,7 @@ Holds the specs, one per part of the product.
 
 Holds the screenshot script and its cases. A test says whether something works, and a picture shows whether it looks right. `bun run screenshot` brings a window to each case's state and takes the side bar in dark and light.
 
-Each part of the product has its own file under `cases/`, listed in `screenshot.ts`. A change that adds a state adds its case.
+Each part of the product has its own file under `cases/`, listed in `screenshot.ts`. A change that adds a state adds its case, which names the situation it starts from.
 
 ### `e2e/evidence/`
 
@@ -29,7 +29,10 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 
 ### `e2e/support/`
 
-Holds `window.ts`, which starts VS Code and hands a spec its window. It pins the VS Code version, so a new release never breaks a run by surprise.
+Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, and sets the theme, the situation, and whether VS Code trusts the folder with `test.use`.
+
+- `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
+- `situation.ts` names what the list can show and builds the made-up projects for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
 ### `test-results/`
 

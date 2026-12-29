@@ -1,15 +1,17 @@
-import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { _electron, type Page, test as base } from '@playwright/test'
-import {
-  downloadAndUnzipVSCode,
-  resolveCliArgsFromVSCodeExecutablePath,
-} from '@vscode/test-electron'
+import { resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron'
 
-const VSCODE_VERSION = '1.151.1'
+import { buildSituation, type Situation } from './situation'
+import {
+  cleanEnv,
+  downloadVSCode,
+  installLobby,
+  QUIET_SETTINGS,
+} from './vscode'
 
 export type Theme = 'dark' | 'light'
 
@@ -20,43 +22,12 @@ const THEMES = {
   light: 'Default Light Modern',
 } as const satisfies Record<Theme, string>
 
-/** VS Code's own variables would tie the new window to the one this ran from. */
-function cleanEnv(): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined && !/^(VSCODE|ELECTRON)_/.test(entry[0]),
-    ),
-  )
-}
-
-function installLobby(
-  executable: string,
-  user: string,
-  extensions: string,
-): void {
-  // Without reuseMachineInstall it points VS Code at a folder in the repository
-  const [cli, ...args] = resolveCliArgsFromVSCodeExecutablePath(executable, {
-    reuseMachineInstall: true,
-  })
-  if (!cli) throw new Error(`No VS Code command beside ${executable}`)
-  execFileSync(
-    cli,
-    [
-      ...args,
-      '--user-data-dir',
-      user,
-      '--extensions-dir',
-      extensions,
-      '--install-extension',
-      'lobby.vsix',
-    ],
-    { env: { ...cleanEnv(), DONT_PROMPT_WSL_INSTALL: '1' }, stdio: 'pipe' },
-  )
-}
-
 interface WindowFixtures {
   theme: Theme
+  /** What the list shows, by the name of its situation. */
+  situation: Situation
+  /** Whether VS Code trusts the project. Off, it opens in Restricted Mode. */
+  trusted: boolean
   window: Page
 }
 
@@ -65,40 +36,38 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
   vscode: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
     async ({}, use) => {
-      await use(
-        await downloadAndUnzipVSCode({
-          version: VSCODE_VERSION,
-          cachePath: path.join(homedir(), '.cache', 'vscode-test'),
-        }),
-      )
+      await use(await downloadVSCode())
     },
     { scope: 'worker', timeout: 300_000 },
   ],
   theme: ['dark', { option: true }],
-  window: async ({ theme, vscode }, use, testInfo) => {
+  situation: ['empty', { option: true }],
+  trusted: [true, { option: true }],
+  window: async ({ theme, situation, trusted, vscode }, use, testInfo) => {
     const home = await mkdtemp(path.join(tmpdir(), 'lobby-'))
     const user = path.join(home, 'user')
     const extensions = path.join(home, 'extensions')
-    const project = path.join(home, 'alpha')
-    await Promise.all([
+    const [project] = await Promise.all([
+      buildSituation(situation, home),
       mkdir(path.join(user, 'User'), { recursive: true }),
-      mkdir(project),
     ])
     await writeFile(
       path.join(user, 'User', 'settings.json'),
       JSON.stringify({
-        'chat.disableAIFeatures': true,
-        'extensions.ignoreRecommendations': true,
-        'security.workspace.trust.enabled': false,
-        'telemetry.telemetryLevel': 'off',
+        ...QUIET_SETTINGS,
+        'security.workspace.trust.enabled': !trusted,
+        // Asked, VS Code covers the window until somebody answers
+        'security.workspace.trust.startupPrompt': 'never',
         'update.mode': 'none',
         'window.menuStyle': 'custom',
         'workbench.colorTheme': THEMES[theme],
-        'workbench.secondarySideBar.defaultVisibility': 'hidden',
-        'workbench.startupEditor': 'none',
       }),
     )
-    installLobby(vscode, user, extensions)
+    // Without reuseMachineInstall it points VS Code at a folder in the repository
+    const cli = resolveCliArgsFromVSCodeExecutablePath(vscode, {
+      reuseMachineInstall: true,
+    })
+    installLobby([...cli, '--user-data-dir', user], extensions)
 
     const app = await _electron.launch({
       executablePath: vscode,
