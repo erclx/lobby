@@ -158,6 +158,23 @@ describe('the open windows', () => {
     expect(roster.windowOf(path.join(root, 'alpha'))).toEqual(showing('alpha'))
   })
 
+  it('asks a window again that was too busy to answer at first', async () => {
+    let isBusy = true
+    const busy = new Promise(() => {})
+    await openWindow(7, () => (isBusy ? busy : showing('alpha')))
+    stops.push(roster.watch(heard))
+    await roster.ready
+    expect(roster.windowOf(path.join(root, 'alpha'))).toBeUndefined()
+
+    isBusy = false
+
+    await vi.waitFor(
+      () => expect(roster.windowOf(path.join(root, 'alpha'))).toBeDefined(),
+      { timeout: 2_000 },
+    )
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
   it('is ready without a window that never answers', async () => {
     await mkdir(windows)
     const server = createServer((socket) => stops.push(() => socket.destroy()))

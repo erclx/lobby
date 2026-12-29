@@ -127,7 +127,7 @@ describe('a window that is asked', () => {
   })
 
   it('cannot listen in a folder with too long a path', async () => {
-    folder = path.join(folder, 'a'.repeat(120))
+    folder = path.join(folder, 'a'.repeat(250))
 
     await expect(listenAsWindow(folder, {}, 7)).rejects.toThrow()
   })

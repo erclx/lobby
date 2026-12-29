@@ -8,6 +8,10 @@ import { type Answers, askWindow, isSocketName, socketName } from './socket'
 /** The question every window answers with what it has open. */
 const FOLDERS = 'folders'
 
+/** How long to leave a window that has yet to answer, doubled each time. */
+const FIRST_RETRY_MS = 500
+const LAST_RETRY_MS = 10_000
+
 /** What one window has open. */
 export interface OpenWindow {
   /** The projects in it, each by the path it was opened with. */
@@ -63,6 +67,8 @@ export function createRoster(
   pid: number = process.pid,
 ): Roster {
   const windows = new Map<string, Known>()
+  const retries = new Map<string, NodeJS.Timeout>()
+  let isWatching = false
   let tell = (): void => {}
   let settle = (): void => {}
   const ready = new Promise<void>((resolve) => {
@@ -73,11 +79,22 @@ export function createRoster(
     if (windows.delete(name)) tell()
   }
 
-  async function ask(name: string): Promise<void> {
+  /** Asks a silent window again, since nothing else says when it is free. */
+  function retry(name: string, wait: number): void {
+    if (!isWatching || windows.has(name) || retries.has(name)) return
+    const timer = setTimeout(() => {
+      retries.delete(name)
+      void ask(name, Math.min(wait * 2, LAST_RETRY_MS))
+    }, wait)
+    retries.set(name, timer)
+  }
+
+  async function ask(name: string, wait = FIRST_RETRY_MS): Promise<void> {
     const reply = await askWindow(path.join(folder, name), FOLDERS)
     if (!reply.ok) {
       // A slow window is still there, so what it said last stands
-      if (reply.code !== 'silent') forget(name)
+      if (reply.code === 'silent') retry(name, wait)
+      else forget(name)
       return
     }
     if (!isOpenWindow(reply.answer)) return forget(name)
@@ -99,7 +116,7 @@ export function createRoster(
       if (!names.includes(name)) forget(name)
     }
     const others = names.filter((name) => name !== socketName(pid))
-    await Promise.all(others.map(ask))
+    await Promise.all(others.map((name) => ask(name)))
     settle()
   }
 
@@ -118,6 +135,7 @@ export function createRoster(
 
     watch(heard) {
       tell = heard
+      isWatching = true
       let watcher: FSWatcher | undefined
       try {
         mkdirSync(folder, { recursive: true, mode: 0o700 })
@@ -131,6 +149,9 @@ export function createRoster(
       void look()
       return () => {
         tell = () => {}
+        isWatching = false
+        for (const timer of retries.values()) clearTimeout(timer)
+        retries.clear()
         watcher?.close()
       }
     },
