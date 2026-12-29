@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 
 import {
   goToLobby,
+  goToRow,
   inputBox,
   keyboardRow,
   lobbySection,
@@ -80,7 +81,7 @@ test.describe('a list with projects', () => {
   test.use({ situation: 'projects' })
 
   test('Alt+L puts the keyboard on the open project', async ({ window }) => {
-    await goToLobby(window)
+    await goToRow(window)
     await expect(keyboardRow(window)).toHaveText('alpha')
 
     await window.keyboard.press('ArrowDown')
@@ -94,9 +95,9 @@ test.describe('a list with projects', () => {
     home,
   }, testInfo) => {
     const second = await desktop.openWindow(path.join(home, 'repos/bravo'))
-    await goToLobby(second)
+    await goToRow(second)
     await expect(projectNames(second)).toHaveText(['alpha', 'bravo', 'charlie'])
-    await goToLobby(window)
+    await goToRow(window)
 
     await openAddBox(window)
     await expect(inputBox(window).getByText('echo')).toBeVisible()
@@ -116,7 +117,7 @@ test.describe('a list with projects', () => {
     window,
     home,
   }, testInfo) => {
-    await goToLobby(window)
+    await goToRow(window)
     const bravo = projectRow(window, 'bravo')
     await bravo.hover()
     await window.screenshot({ path: testInfo.outputPath('trash.png') })
@@ -138,7 +139,7 @@ test.describe('a list with projects', () => {
     window,
     home,
   }, testInfo) => {
-    await goToLobby(window)
+    await goToRow(window)
     await expect(projectRow(window, 'alpha')).toBeVisible()
 
     await writeFile(path.join(home, 'lobby/list.json'), '{ "projects": [')
@@ -169,7 +170,7 @@ test.describe('a project that moved', () => {
       path.join(home, 'repos/tools/echo'),
       path.join(home, 'moved/bravo'),
     )
-    await goToLobby(window)
+    await goToRow(window)
     const bravo = projectRow(window, 'bravo')
     await expect(bravo).toContainText('folder not found')
 
