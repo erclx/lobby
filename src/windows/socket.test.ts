@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import {
   chmod,
   mkdir,
   mkdtemp,
   readdir,
+  readFile,
   rm,
   stat,
   writeFile,
@@ -17,9 +19,19 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { askWindow, listenAsWindow } from './socket'
 
+const IS_WINDOWS = process.platform === 'win32'
+
 /** Leaves its socket behind when it is killed, as a crashed window does. */
 const PROGRAM =
   "require('node:net').createServer().listen(process.argv[1], () => console.log('up'))"
+
+/** Gives a made-up window the place to listen that a real one would have. */
+async function makeAddress(file: string): Promise<string> {
+  if (!IS_WINDOWS) return file
+  const pipe = `\\\\.\\pipe\\lobby-${randomUUID()}`
+  await writeFile(file, pipe)
+  return pipe
+}
 
 describe('a window that is asked', () => {
   let folder: string
@@ -43,7 +55,7 @@ describe('a window that is asked', () => {
 
   async function serve(server: Server): Promise<void> {
     await mkdir(folder)
-    server.listen(file)
+    server.listen(await makeAddress(file))
     await once(server, 'listening')
     stops.push(() => server.close())
   }
@@ -87,7 +99,8 @@ describe('a window that is asked', () => {
 
   it('answers a line that is no question', async () => {
     await openWindow()
-    const socket = createConnection(file).setEncoding('utf8')
+    const address = IS_WINDOWS ? await readFile(file, 'utf8') : file
+    const socket = createConnection(address).setEncoding('utf8')
     socket.write('hello\n')
 
     const [answer] = await once(socket, 'data')
@@ -98,7 +111,8 @@ describe('a window that is asked', () => {
     })
   })
 
-  it('lets nobody else in', async () => {
+  // Windows keeps others from writing to a pipe, and has no modes to read
+  it.skipIf(IS_WINDOWS)('lets nobody else in', async () => {
     await mkdir(folder)
     await chmod(folder, 0o755)
 
@@ -126,21 +140,35 @@ describe('a window that is asked', () => {
     expect(await askWindow(file, 'name')).toMatchObject({ ok: true })
   })
 
-  it('cannot listen in a folder with too long a path', async () => {
-    folder = path.join(folder, 'a'.repeat(250))
+  // A pipe has a short name of its own, wherever the folder is
+  it.skipIf(IS_WINDOWS)(
+    'cannot listen in a folder with too long a path',
+    async () => {
+      folder = path.join(folder, 'a'.repeat(250))
 
-    await expect(listenAsWindow(folder, {}, 7)).rejects.toThrow()
-  })
+      await expect(listenAsWindow(folder, {}, 7)).rejects.toThrow()
+    },
+  )
 
   it('is gone after a crash, and its socket is removed', async () => {
     await mkdir(folder)
-    const program = spawn(process.execPath, ['-e', PROGRAM, file], {
+    const address = await makeAddress(file)
+    const program = spawn(process.execPath, ['-e', PROGRAM, address], {
       stdio: ['ignore', 'pipe', 'inherit'],
     })
     await once(program.stdout, 'data')
     program.kill('SIGKILL')
     await once(program, 'exit')
     expect(await readdir(folder)).toEqual(['7.sock'])
+
+    expect(await askWindow(file, 'name')).toMatchObject({ code: 'gone' })
+
+    expect(await readdir(folder)).toEqual([])
+  })
+
+  it('is gone when a crash left its socket empty, which is removed', async () => {
+    await mkdir(folder)
+    await writeFile(file, '')
 
     expect(await askWindow(file, 'name')).toMatchObject({ code: 'gone' })
 

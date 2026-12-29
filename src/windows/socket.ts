@@ -1,12 +1,26 @@
+import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import { chmod, mkdir, rename, rm } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer, type Socket } from 'node:net'
 import path from 'node:path'
+
+import { codeOf, patiently } from '../list/store'
 
 /** Long enough for a busy window, and short enough for a list to wait on. */
 const PATIENCE_MS = 500
 
 const SOCKET = '.sock'
+
+/**
+ * Windows opens no socket file, so a window there listens on a pipe with a name
+ * of its own, and its `.sock` file holds that name.
+ */
+const IS_WINDOWS = process.platform === 'win32'
+
+const PIPE = '\\\\.\\pipe\\lobby-'
+
+/** What asking a window that ended comes back with. */
+const DEAD = IS_WINDOWS ? 'ENOENT' : 'ECONNREFUSED'
 
 /** What came back from a window, or why nothing did. */
 export type Reply =
@@ -108,6 +122,15 @@ function onLine(socket: Socket, heard: (line: string) => void): void {
   })
 }
 
+/** Leaves a file another window is reading, and the next one to ask removes it. */
+function removeSocket(file: string): void {
+  try {
+    rmSync(file, { force: true })
+  } catch {
+    // Failing here would take the whole window down with it
+  }
+}
+
 /**
  * Answers the other windows until the returned function is called. The socket
  * gets its name only once it listens, so one that refuses is always dead.
@@ -119,6 +142,7 @@ export async function listenAsWindow(
 ): Promise<() => void> {
   const file = path.join(folder, socketName(pid))
   const next = `${file}.next`
+  const address = IS_WINDOWS ? PIPE + randomUUID() : next
   await mkdir(folder, { recursive: true, mode: 0o700 })
   await Promise.all([chmod(folder, 0o700), rm(next, { force: true })])
   const server = createServer((socket) => {
@@ -130,25 +154,44 @@ export async function listenAsWindow(
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
-    server.listen(next, resolve)
+    server.listen(address, resolve)
   })
-  await chmod(next, 0o600)
-  await rename(next, file)
+  if (IS_WINDOWS) await writeFile(next, address)
+  else await chmod(next, 0o600)
+  await patiently(() => rename(next, file))
   return () => {
     // VS Code ends right after this, which leaves no time to wait
-    rmSync(file, { force: true })
+    removeSocket(file)
     server.close()
   }
 }
 
+/** Where a window listens, or nothing when a crash left its file without it. */
+async function addressOf(file: string): Promise<string | undefined> {
+  if (!IS_WINDOWS) return file
+  const address = await readFile(file, 'utf8')
+  return address.startsWith(PIPE) ? address : undefined
+}
+
 /** Asks one window one thing, and removes the socket of one that died. */
-export function askWindow(
+export async function askWindow(
   file: string,
   question: string,
   patience: number = PATIENCE_MS,
 ): Promise<Reply> {
+  let address: string | undefined
+  try {
+    address = await addressOf(file)
+  } catch (error) {
+    // A file somebody else has open belongs to a window that can be there
+    return codeOf(error) === 'ENOENT' ? GONE : SILENT
+  }
+  if (!address) {
+    removeSocket(file)
+    return GONE
+  }
   return new Promise((resolve) => {
-    const socket = createConnection(file)
+    const socket = createConnection(address)
     const timer = setTimeout(() => finish(SILENT), patience)
 
     function finish(reply: Reply): void {
@@ -158,10 +201,9 @@ export function askWindow(
     }
 
     socket.on('error', (error) => {
-      const code = 'code' in error ? error.code : undefined
-      if (code === 'ECONNREFUSED') rmSync(file, { force: true })
-      const isGone = code === 'ECONNREFUSED' || code === 'ENOENT'
-      finish(isGone ? GONE : SILENT)
+      const code = codeOf(error)
+      if (code === DEAD) removeSocket(file)
+      finish(code === DEAD || code === 'ENOENT' ? GONE : SILENT)
     })
     socket.on('end', () => finish(SILENT))
     onLine(socket, (line) => finish(readReply(line)))

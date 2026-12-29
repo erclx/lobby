@@ -1,5 +1,4 @@
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -176,10 +175,7 @@ describe('the open windows', () => {
   })
 
   it('is ready without a window that never answers', async () => {
-    await mkdir(windows)
-    const server = createServer((socket) => stops.push(() => socket.destroy()))
-    server.listen(path.join(windows, '7.sock'))
-    stops.push(() => server.close())
+    await openWindow(7, () => new Promise(() => {}))
 
     stops.push(roster.watch(heard))
 

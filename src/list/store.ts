@@ -80,7 +80,7 @@ export function listFolder(env: NodeJS.ProcessEnv, home: string): string {
   )
 }
 
-function codeOf(error: unknown): unknown {
+export function codeOf(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
