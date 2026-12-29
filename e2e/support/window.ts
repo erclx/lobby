@@ -118,6 +118,8 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
         'security.workspace.trust.startupPrompt': 'never',
         'update.mode': 'none',
         'window.menuStyle': 'custom',
+        // A Mac puts a long dash here, and the tests split a title on this one
+        'window.titleSeparator': ' - ',
         'workbench.colorTheme': THEMES[theme],
       }),
     )

@@ -22,14 +22,33 @@ function keyboardInEditor(window: Page): Locator {
   return window.locator('.part.editor').locator('*:focus')
 }
 
-/** The terminal in the panel, when the keyboard is in it. */
-function keyboardInTerminal(window: Page): Locator {
-  return window.locator('.part.panel .xterm').locator('*:focus')
+/**
+ * Waits until the file the window starts in is open. It takes the keyboard when
+ * it opens, whatever has it by then.
+ */
+async function expectFileOpen(window: Page): Promise<void> {
+  await expect(
+    window.locator('.part.editor .monaco-editor').locator('*:focus'),
+  ).toBeAttached({ timeout: 20_000 })
 }
 
+function terminal(window: Page): Locator {
+  return window.locator('.part.panel .xterm')
+}
+
+/** The terminal in the panel, when the keyboard is in it. */
+function keyboardInTerminal(window: Page): Locator {
+  return terminal(window).locator('*:focus')
+}
+
+/**
+ * Opens a terminal and clicks into it. The key alone leaves the keyboard where
+ * it was when VS Code is still looking for the machine's shells.
+ */
 async function openTerminal(window: Page): Promise<void> {
   await window.keyboard.press('Control+Backquote')
-  await expect(keyboardInTerminal(window)).toBeAttached({ timeout: 20_000 })
+  await terminal(window).click({ timeout: 20_000 })
+  await expect(keyboardInTerminal(window)).toBeAttached()
 }
 
 /** Runs the command from the Command Palette and picks a project in its box. */
@@ -317,6 +336,7 @@ test.describe('the keyboard', () => {
       window,
     }) => {
       await expect(lobbySection(window)).toBeVisible({ timeout: 20_000 })
+      await expectFileOpen(window)
       await openTerminal(window)
       await goToRow(window)
       await window.keyboard.press('ArrowDown')
@@ -333,6 +353,7 @@ test.describe('the keyboard', () => {
       window,
     }) => {
       await expect(lobbySection(window)).toBeVisible({ timeout: 20_000 })
+      await expectFileOpen(window)
       await openTerminal(window)
 
       await goToRow(window)
@@ -353,7 +374,7 @@ test.describe('the keyboard', () => {
     await projectRow(window, 'alpha').click()
     await expect(keyboardInTerminal(window)).toBeAttached()
 
-    await window.keyboard.press('Control+J')
+    await window.keyboard.press('ControlOrMeta+J')
     await expect(window.locator('.part.panel')).toBeHidden()
     await projectRow(window, 'alpha').click()
     await expect(keyboardInEditor(window)).toBeAttached()

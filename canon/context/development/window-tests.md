@@ -54,3 +54,11 @@ VS Code is an Electron app, which Playwright drives in ways a web page never mee
 - Playwright calls its support for Electron apps experimental, so a new version of it can change how a window starts.
 - VS Code keeps its secrets in memory here. The made-up home has no keychain, and macOS would cover the window to ask about it, so no key would reach Lobby.
 - VS Code's own variables, such as `VSCODE_*`, tie a new window to the one the test ran from. The fixture drops them.
+
+### Before VS Code is ready
+
+A window looks ready while VS Code is still reading files, so a key can land early and be lost for good. Wait for what the key needs, since a longer wait after it changes nothing.
+
+- The key that opens a terminal leaves the keyboard where it was while VS Code still looks for the machine's shells, so a test clicks into the terminal too
+- A file takes the keyboard when it opens, even from a terminal opened after it
+- In VS Code's own file picker, the button goes up a folder until the folder of the typed path is listed
