@@ -7,7 +7,7 @@ description: The list file every window shares, how a save takes the lock, LOBBY
 
 ## Overview
 
-Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. What VS Code allows a row or a section to do is in `canon/context/extension.md`.
+Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. What VS Code allows a row or a section to do is in `canon/context/extension.md`, and where `here` and `closed` come from is in `canon/context/windows.md`.
 
 The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when that is set. `LOBBY_HOME` names another folder and wins over both, which is how a test copy stays away from the real list.
 
