@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 
 import * as vscode from 'vscode'
 
+import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
 import { isGone, realFolder } from './folder'
 import { drawIcon, type DrawnIcon } from './icon'
 import {
@@ -18,6 +19,8 @@ const LIST = 'lobby.list'
 export interface ProjectRow {
   kind: 'project'
   folder: string
+  /** The folder its links lead to, which two rows can share. */
+  real: string
   isGone: boolean
   /** Where it is, when another project has the same name. */
   where: string | undefined
@@ -37,17 +40,17 @@ export interface ListView extends vscode.Disposable {
   readonly isVisible: boolean
   /** The projects as they show now, for a command that offers a choice. */
   readonly projects: readonly ProjectRow[]
-  /** Reads the list again and draws it. */
+  /** Reads the list again, checks each folder, and draws it. */
   refresh(): Promise<void>
+  /** Draws the rows again from what is in memory. */
+  redraw(): void
   /** Puts the keyboard on the open project, or else on the first row. */
   focus(): Promise<void>
 }
 
 /** The folder this window has open, the first one when it has several. */
 export function openFolder(): string | undefined {
-  return vscode.workspace.workspaceFolders?.find(
-    ({ uri }) => uri.scheme === 'file',
-  )?.uri.fsPath
+  return thisWindow().folders[0]
 }
 
 async function buildRows(list: ProjectList): Promise<Row[]> {
@@ -66,6 +69,7 @@ async function buildRows(list: ProjectList): Promise<Row[]> {
       return {
         kind: 'project' as const,
         folder: project.path,
+        real: realFolder(project.path),
         isGone: gone,
         where: tellApart(project, projects, homedir()),
         icon,
@@ -94,10 +98,17 @@ function iconPath(icon: DrawnIcon, isGone: boolean): vscode.IconPath {
   )
 }
 
-function drawProject(row: ProjectRow): vscode.TreeItem {
+function contextOf(state: ProjectState, isGone: boolean): string {
+  if (isGone) return 'projectGone'
+  return state === 'here' || state === 'open' ? 'projectOpen' : 'project'
+}
+
+function drawProject(row: ProjectRow, open: ProjectState): vscode.TreeItem {
   const { folder, isGone, where, icon, missingImages } = row
   const item = new vscode.TreeItem(projectName(folder))
-  const state = isGone ? ['folder not found'] : []
+  const word = isGone ? 'folder not found' : open
+  // Most rows a person looks for are open, so those stay quiet
+  const state = word === 'open' ? [] : [word]
   item.id = folder
   item.description = [...state, ...(where ? [where] : [])].join(', ')
   item.tooltip = [
@@ -108,8 +119,16 @@ function drawProject(row: ProjectRow): vscode.TreeItem {
       (image) => `image not found at ${shortFolder(image, homedir())}`,
     ),
   ].join(', ')
-  item.iconPath = iconPath(icon, isGone)
-  item.contextValue = isGone ? 'projectGone' : 'project'
+  item.iconPath =
+    open === 'opening' && !isGone
+      ? new vscode.ThemeIcon('loading~spin')
+      : iconPath(icon, isGone)
+  item.contextValue = contextOf(open, isGone)
+  item.command = {
+    command: 'lobby.goToTheProject',
+    title: 'Go to the project',
+    arguments: [row],
+  }
   return item
 }
 
@@ -125,7 +144,7 @@ function drawAdd({ folder }: AddRow): vscode.TreeItem {
   return item
 }
 
-export function createListView(store: Store): ListView {
+export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
   let reads = 0
   const changed = new vscode.EventEmitter<void>()
@@ -136,7 +155,9 @@ export function createListView(store: Store): ListView {
       // VS Code asks for it before it can go to a row
       getParent: () => undefined,
       getTreeItem: (row) =>
-        row.kind === 'add' ? drawAdd(row) : drawProject(row),
+        row.kind === 'add'
+          ? drawAdd(row)
+          : drawProject(row, switcher.stateOf(row.real)),
     },
   })
 
@@ -163,7 +184,8 @@ export function createListView(store: Store): ListView {
   async function refresh(): Promise<void> {
     reads += 1
     const mine = reads
-    const next = await read()
+    // Drawn before the windows answered, every open project would say closed
+    const [next] = await Promise.all([read(), switcher.ready])
     // A later read can finish first, and an older one must not cover it
     if (mine !== reads) return
     rows = next.rows
@@ -184,12 +206,14 @@ export function createListView(store: Store): ListView {
       return rows.filter((row) => row.kind === 'project')
     },
     refresh,
+    redraw: () => changed.fire(),
     async focus() {
       await refresh()
       const here = openFolder()
       const real = here && realFolder(here)
       const row =
-        rows.find(({ folder }) => realFolder(folder) === real) ?? rows[0]
+        rows.find((row) => row.kind === 'project' && row.real === real) ??
+        rows[0]
       // Opening a folded section alone leaves the keys dead until it has rows
       if (row) await tree.reveal(row, { select: false, focus: true })
       else await vscode.commands.executeCommand(`${LIST}.focus`)

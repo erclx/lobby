@@ -85,6 +85,11 @@
         "category": "Lobby"
       },
       {
+        "command": "lobby.goToTheProject",
+        "title": "Go to the project",
+        "category": "Lobby"
+      },
+      {
         "command": "lobby.addProject",
         "title": "Add project",
         "category": "Lobby",
@@ -144,6 +149,11 @@
           "group": "inline@2"
         },
         {
+          "command": "lobby.goToTheProject",
+          "when": "view == lobby.list && viewItem =~ /^project(Open)?$/",
+          "group": "1_open"
+        },
+        {
           "command": "lobby.findTheFolder",
           "when": "view == lobby.list && viewItem == projectGone",
           "group": "1_open"
@@ -175,8 +185,21 @@
       {
         "command": "lobby.focusTheList",
         "key": "alt+l"
+      },
+      {
+        "command": "lobby.focusTheList",
+        "key": "alt+l",
+        "when": "terminalFocus && !terminalEditorFocus",
+        "args": {
+          "from": "terminal"
+        }
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "terminal.integrated.commandsToSkipShell": [
+        "lobby.focusTheList"
+      ]
+    }
   },
   "scripts": {
     "dev": "bun scripts/dev.ts",
