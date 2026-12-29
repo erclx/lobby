@@ -4,7 +4,13 @@ import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 
 import { ICON_NAMES } from '../src/list/icon'
-import { goToRow, inputBox, message, projectRow } from './support/lobby'
+import {
+  goToRow,
+  inputBox,
+  message,
+  pickPath,
+  projectRow,
+} from './support/lobby'
 import { expect, test } from './support/window'
 
 /** The picture at the left of a project's row. */
@@ -27,21 +33,6 @@ async function take(window: Page, entry: string): Promise<void> {
     .filter({ has: window.locator('.label-name', { hasText: entry }) })
   await expect(row.first()).toBeVisible()
   await row.first().click()
-}
-
-/**
- * Types a path into VS Code's own picker and takes it. Until the picker lists
- * the folder of that path, its button goes up a folder instead.
- */
-async function pickImage(window: Page, file: string): Promise<void> {
-  const box = inputBox(window)
-  const button = box.getByRole('button', { name: 'Use this image' })
-  await expect(button).toBeVisible()
-  await box.getByRole('textbox').fill(file)
-  await expect(
-    box.getByRole('option', { name: path.basename(file) }),
-  ).toBeVisible()
-  await button.click()
 }
 
 /** A file's path as VS Code saves it, which writes a Windows drive small. */
@@ -128,11 +119,11 @@ test.describe('project icons', () => {
     await goToRow(window)
     await pressPencil(window, 'charlie')
     await take(window, 'An image')
-    await pickImage(window, dark)
+    await pickPath(window, dark, 'Use this image')
     await expect(inputBox(window)).toContainText('The same image')
     await window.screenshot({ path: testInfo.outputPath('light.png') })
     await take(window, 'Another image')
-    await pickImage(window, light)
+    await pickPath(window, light, 'Use this image')
 
     await expect(iconOf(window, 'charlie')).toHaveCSS(
       'background-image',

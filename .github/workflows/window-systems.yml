@@ -15,12 +15,14 @@ permissions:
 
 jobs:
   window:
-    name: 🎭 Window Tests on ${{ matrix.system }}
+    name: 🎭 Window Tests on ${{ matrix.system }}, Part ${{ matrix.part }} of 2
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        system: [macOS, Windows]
+        part: [1, 2]
         include:
           - system: macOS
             runner: macos-latest
@@ -41,12 +43,12 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Window Tests
-        run: bun run test:window
+        run: bun run test:window --shard=${{ matrix.part }}/2
 
       - name: Upload Pictures and Clips
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: window-results-${{ matrix.system }}
+          name: window-results-${{ matrix.system }}-${{ matrix.part }}
           path: test-results/
           retention-days: 7

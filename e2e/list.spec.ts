@@ -10,6 +10,7 @@ import {
   keyboardRow,
   lobbySection,
   message,
+  pickPath,
   projectNames,
   projectRow,
 } from './support/lobby'
@@ -20,18 +21,6 @@ async function openAddBox(window: Page): Promise<void> {
   // VS Code hides the button while pointer and keyboard are both elsewhere
   await section.getByRole('button', { name: 'Lobby Section' }).hover()
   await section.getByRole('button', { name: 'Add project' }).click()
-}
-
-/** Types a folder into VS Code's own picker and takes it. */
-async function pickFolder(
-  window: Page,
-  folder: string,
-  button: string,
-): Promise<void> {
-  const box = inputBox(window)
-  await expect(box.getByRole('button', { name: button })).toBeVisible()
-  await box.getByRole('textbox').fill(folder)
-  await box.getByRole('button', { name: button }).click()
 }
 
 test.describe('an empty list', () => {
@@ -65,7 +54,7 @@ test.describe('an empty list', () => {
 
     await window.keyboard.type('Browse')
     await window.keyboard.press('Enter')
-    await pickFolder(window, folder, 'Add')
+    await pickPath(window, folder, 'Add')
 
     await expect(projectRow(window, 'foxtrot')).toBeVisible()
     await desktop.windowOf('foxtrot')
@@ -188,7 +177,7 @@ test.describe('a project that moved', () => {
     await bravo.click({ button: 'right' })
     await window.screenshot({ path: testInfo.outputPath('menu.png') })
     await window.getByRole('menuitem', { name: 'Find the folder' }).click()
-    await pickFolder(window, path.join(home, 'moved/bravo'), 'Use this folder')
+    await pickPath(window, path.join(home, 'moved/bravo'), 'Use this folder')
 
     await expect(bravo).toContainText('closed')
     await expect(projectNames(window)).toHaveText(['alpha', 'bravo', 'charlie'])

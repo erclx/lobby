@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
@@ -13,6 +13,7 @@ import {
 } from '@playwright/test'
 import { resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron'
 
+import { holdScreen, PLACES_FOLDER, screenPlaces } from './screen'
 import { buildSituation, type Situation } from './situation'
 import {
   cleanEnv,
@@ -69,8 +70,37 @@ interface WindowFixtures {
   window: Page
 }
 
+interface PartFixtures {
+  vscode: string
+  /** What sends a window to this part's own hidden screen. Empty off Linux. */
+  hiddenScreen: Record<string, string>
+}
+
 /** A real VS Code with the packaged Lobby installed, and nothing of the user's. */
-export const test = base.extend<WindowFixtures, { vscode: string }>({
+export const test = base.extend<WindowFixtures, PartFixtures>({
+  hiddenScreen: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
+    async ({}, use) => {
+      if (process.platform !== 'linux') {
+        await use({})
+        return
+      }
+      const places = screenPlaces(availableParallelism())
+      const screen = await holdScreen({
+        env: process.env,
+        folder: PLACES_FOLDER,
+        places,
+        waiting: () =>
+          console.log(
+            `Waiting for one of the ${places} hidden screens this machine allows`,
+          ),
+      })
+      await use(screen.env)
+      await screen.release()
+    },
+    // Its own limit, and none, since another session's run can take long
+    { scope: 'worker', timeout: 0 },
+  ],
   vscode: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
     async ({}, use) => {
@@ -97,7 +127,7 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
     })
   },
   desktop: async (
-    { theme, situation, trusted, file, vscode, home },
+    { theme, situation, trusted, file, hiddenScreen, vscode, home },
     use,
     testInfo,
   ) => {
@@ -131,8 +161,13 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
 
     const files = file ? [path.join(stage.project, file)] : []
     await Promise.all(files.map((name) => writeFile(name, '')))
-    // Windows finds the home folder by `USERPROFILE`, and ignores `HOME`
-    const env = { ...cleanEnv(), ...stage.env, USERPROFILE: home }
+    const env = {
+      ...cleanEnv(),
+      ...stage.env,
+      ...hiddenScreen,
+      // Windows finds the home folder by this, and ignores `HOME`
+      USERPROFILE: home,
+    }
     const args = [
       '--no-sandbox',
       '--disable-gpu',

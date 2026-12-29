@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /** The Lobby section in the Explorer, title included. */
@@ -106,4 +108,25 @@ export async function openTerminal(window: Page): Promise<void> {
   await window.keyboard.press('Control+Backquote')
   await terminal(window).click({ timeout: 20_000 })
   await expect(keyboardInTerminal(window)).toBeAttached()
+}
+
+/**
+ * Takes a path in VS Code's own file picker, with the button of that name. The
+ * picker fills in its start folder late, and until it lists the folder of the
+ * typed path, the button goes up a folder instead.
+ */
+export async function pickPath(
+  window: Page,
+  target: string,
+  button: string,
+): Promise<void> {
+  const box = inputBox(window)
+  const text = box.getByRole('textbox')
+  await expect(box.getByRole('button', { name: button })).toBeVisible()
+  await expect(text).toHaveValue(/[\\/]$/)
+  await text.fill(target)
+  await expect(
+    box.getByRole('option', { name: path.basename(target) }),
+  ).toBeVisible()
+  await box.getByRole('button', { name: button }).click()
 }
