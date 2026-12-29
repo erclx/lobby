@@ -7,6 +7,7 @@ import {
   NEW_LIST,
   pointProject,
   type ProjectList,
+  rememberLineUp,
   removeProject,
   setIcon,
   tellApart,
@@ -371,5 +372,47 @@ describe('two projects of one name', () => {
     ['a name of its own needs nothing', alpha, undefined],
   ])('are told apart by where they are, and %s', (_name, project, text) => {
     expect(tellApart(project, projects, '/home/sam')).toBe(text)
+  })
+})
+
+describe('undoing a line-up', () => {
+  const WINDOWS = [
+    {
+      handle: 12,
+      pid: 7,
+      to: { kind: 'frame', left: 20, top: 30, width: 1300, height: 900 },
+    },
+  ] as const
+
+  it('answers where the windows go back to, and leaves the projects', () => {
+    const { list } = addProject(listOf(ALPHA), BRAVO, 'one', asIs)
+    const lined = rememberLineUp(list, WINDOWS, 'two')
+
+    const undone = undoChange(lined, asIs)
+
+    expect(undone.windows).toEqual(WINDOWS)
+    expect(undone.list).toEqual(list)
+  })
+
+  it('leaves a change made since', () => {
+    const lined = rememberLineUp(listOf(ALPHA), WINDOWS, 'one')
+    const { list } = addProject(lined, BRAVO, 'two', asIs)
+
+    const undone = undoChange(list, asIs, 'one')
+
+    expect(undone.windows).toEqual(WINDOWS)
+    expect(foldersOf(undone.list)).toEqual([ALPHA, BRAVO])
+  })
+
+  it('moves nothing by an entry it cannot read', () => {
+    const list = {
+      ...listOf(ALPHA),
+      undo: [{ id: 'one', did: 'line-up', windows: [{ handle: 'all' }] }],
+    }
+
+    const undone = undoChange(list, asIs)
+
+    expect(undone.windows).toBeUndefined()
+    expect(undone.list).toBe(list)
   })
 })
