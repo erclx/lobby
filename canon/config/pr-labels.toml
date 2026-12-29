@@ -1,8 +1,9 @@
 # Labels git-pr adds to a pull request, by path prefix.
-# Create them with canon labels sync. Every key: canon docs config
+# Create them with canon labels sync, but rename an existing one on GitHub
+# first, or a sync adds a second. Every key: canon docs config
 
 [domains]
-tooling = [
+"area: tooling" = [
   ".github/",
   ".husky/",
   "scripts/",
@@ -15,10 +16,10 @@ tooling = [
   "bun.lock",
   "canon/config/",
 ]
-claude = [".claude/", "CLAUDE.md"]
-extension = ["src/", "assets/", "tsconfig.json", "vitest.config.ts"]
-window-tests = ["e2e/", "playwright.config.ts"]
-docs = [
+"area: claude" = [".claude/", "CLAUDE.md"]
+"area: extension" = ["src/", "assets/", "tsconfig.json", "vitest.config.ts"]
+"area: window-tests" = ["e2e/", "playwright.config.ts"]
+"area: docs" = [
   "README.md",
   "CONTRIBUTING.md",
   "docs/",
@@ -31,3 +32,16 @@ docs = [
 [declined]
 # Release automation opens its own pull request and applies its own label.
 release-managed = ["CHANGELOG.md", ".release-please-manifest.json"]
+
+# One size label from the changed lines, tests and declined paths left out.
+# Each limit is the most lines that size holds, and above medium is L.
+# Delete the table to turn size labels off.
+[size]
+# small = 100
+# medium = 500
+
+# One risk label the plan or the builder names, never lowered by a push.
+# A change under a high path is always high.
+# Delete the table to turn risk labels off.
+[risk]
+high = [".github/"]
