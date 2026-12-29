@@ -114,7 +114,8 @@ describe('situation', () => {
     expect(await readdir(home)).not.toContain('.bash_history')
   })
 
-  describe('claude', () => {
+  // The window tests cover it on Windows, which has no Bash of its own
+  describe.skipIf(process.platform === 'win32')('claude', () => {
     /** Runs `claude` the way a login shell in the situation finds it. */
     function askClaude(env: Record<string, string>) {
       const { stdout } = spawnSync(

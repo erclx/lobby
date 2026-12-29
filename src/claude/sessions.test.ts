@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -6,31 +13,64 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { findClaude, type Machine, readSessions, startOf } from './sessions'
 
+const IS_WINDOWS = process.platform === 'win32'
+
+/** Starts the made-up program beside it, the way npm's own `claude` does. */
+const WRAPPER = IS_WINDOWS
+  ? `@"${process.execPath}" "%~dp0claude.mjs" %*\r\n`
+  : `#!/bin/sh\n"${process.execPath}" "$(dirname "$0")/claude.mjs"\nexit $?\n`
+
+const HANGS = `import { writeFileSync } from 'node:fs'
+writeFileSync('running', String(process.pid))
+setInterval(() => {}, 1000)`
+
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
 describe('reading the sessions', () => {
   let home: string
   let machine: Machine
 
   beforeEach(async () => {
-    home = await mkdtemp(path.join(tmpdir(), 'lobby-claude-'))
+    home = await realpath(await mkdtemp(path.join(tmpdir(), 'lobby-claude-')))
     await mkdir(path.join(home, 'bin'))
+    // Windows spells the name of it `Path`, and a copy would hold both
+    const others = Object.entries(process.env).filter(
+      ([name]) => name.toUpperCase() !== 'PATH',
+    )
     machine = {
-      platform: 'linux',
+      platform: process.platform,
       home,
-      env: { PATH: `${path.join(home, 'bin')}:/usr/bin:/bin` },
+      env: {
+        ...Object.fromEntries(others),
+        PATH: [path.join(home, 'bin'), process.env.PATH].join(path.delimiter),
+      },
     }
   })
 
-  afterEach(() => rm(home, { recursive: true, force: true }))
+  // Windows holds a file for a moment after the program that had it ends
+  afterEach(() =>
+    rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+  )
 
-  async function placeClaude(script: string): Promise<void> {
-    await writeFile(path.join(home, 'bin/claude'), `#!/bin/sh\n${script}\n`, {
-      mode: 0o755,
-    })
+  async function placeClaude(program: string): Promise<void> {
+    const bin = path.join(home, 'bin')
+    const wrapper = path.join(bin, IS_WINDOWS ? 'claude.cmd' : 'claude')
+    await writeFile(path.join(bin, 'claude.mjs'), program)
+    await writeFile(wrapper, WRAPPER, { mode: 0o755 })
   }
 
   async function answer(printed: unknown): Promise<void> {
     await writeFile(path.join(home, 'answer.json'), JSON.stringify(printed))
-    await placeClaude('cat answer.json')
+    await placeClaude(
+      `import { readFileSync } from 'node:fs'
+console.log(readFileSync('answer.json', 'utf8'))`,
+    )
   }
 
   const BASE = { cwd: '/work/alpha', kind: 'interactive', startedAt: 1 }
@@ -105,40 +145,24 @@ describe('reading the sessions', () => {
   })
 
   it.each([
-    ['fails', 'echo "[]"; exit 1'],
-    ['prints no JSON', 'echo "unknown option --json"'],
-    ['prints nothing', 'exit 0'],
-  ])('never reads a claude that %s as nobody waiting', async (_, script) => {
-    await placeClaude(script)
+    ['fails', "console.log('[]'); process.exitCode = 1"],
+    ['prints no JSON', "console.log('unknown option --json')"],
+    ['prints nothing', ''],
+  ])('never reads a claude that %s as nobody waiting', async (_, program) => {
+    await placeClaude(program)
 
     expect(await readSessions(machine)).toEqual({ kind: 'unreadable' })
   })
 
-  it('stops a claude that hangs', async () => {
-    await placeClaude('echo $$ > running; exec sleep 60')
+  it('gives up on a claude that hangs, and ends what its wrapper started', async () => {
+    await placeClaude(HANGS)
 
-    expect(await readSessions(machine, 300)).toEqual({ kind: 'unreadable' })
-
-    const pid = Number(await readFile(path.join(home, 'running'), 'utf8'))
-    expect(() => process.kill(pid, 0)).toThrow('ESRCH')
-  })
-
-  it('gives up on a claude that hangs behind a wrapper, and ends both', async () => {
-    await placeClaude('sleep 60 & echo $! > running; wait')
-
-    expect(await readSessions(machine, 300)).toEqual({ kind: 'unreadable' })
+    // Long enough for the program to start and leave its number
+    expect(await readSessions(machine, 2000)).toEqual({ kind: 'unreadable' })
 
     const pid = Number(await readFile(path.join(home, 'running'), 'utf8'))
-    await expect
-      .poll(() => {
-        try {
-          return process.kill(pid, 0)
-        } catch {
-          return false
-        }
-      })
-      .toBe(false)
-  })
+    await expect.poll(() => isRunning(pid), { timeout: 4000 }).toBe(false)
+  }, 10_000)
 
   it('says when there is no claude', async () => {
     await writeFile(path.join(home, 'bin/claude'), 'not a program')
@@ -149,9 +173,9 @@ describe('reading the sessions', () => {
 
   it('asks from the home folder, where no project has settings', async () => {
     await placeClaude(
-      '[ "$(pwd -P)" = "$(cd "$HOME" && pwd -P)" ] && echo "[]"',
+      `import { realpathSync } from 'node:fs'
+if (realpathSync.native('.') === ${JSON.stringify(home)}) console.log('[]')`,
     )
-    machine.env.HOME = home
 
     expect(await readSessions(machine)).toEqual({ kind: 'ready', sessions: [] })
   })

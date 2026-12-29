@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import type { Icon } from '../../src/list/icon'
 import { NEW_LIST } from '../../src/list/projects'
+import { patiently } from '../../src/list/store'
 
 /** A made-up Claude Code session, in the fields the real one answers with. */
 export interface MadeUpSession {
@@ -120,11 +121,27 @@ const BASH_SETTINGS = `PS1='$ '
 unset HISTFILE
 `
 
+const IS_WINDOWS = process.platform === 'win32'
+
+/** What a `claude` can be called, which on Windows ends in more than one way. */
+const CLAUDE_NAMES = IS_WINDOWS ? ['claude.cmd', 'claude.exe'] : ['claude']
+
 /**
  * Answers the one question Lobby asks, and fails on any other. A slow one takes
  * just less than the time after which Lobby gives up.
  */
 function madeUpClaude(isSlow: boolean): string {
+  if (IS_WINDOWS) {
+    // Windows has no `sleep`, and its `timeout` needs somebody at the keyboard
+    const wait = String.raw`%SystemRoot%\System32\ping.exe -n 5 127.0.0.1 >nul`
+    return [
+      '@echo off',
+      'if not "%*"=="agents --json --all" exit /b 1',
+      ...(isSlow ? [wait] : []),
+      'type "%~dp0sessions.json"',
+      '',
+    ].join('\r\n')
+  }
   return `#!/bin/sh
 [ "$*" = "agents --json --all" ] || exit 1
 ${isSlow ? 'sleep 4.5\n' : ''}exec cat "$(dirname "$0")/sessions.json"
@@ -175,7 +192,9 @@ function claudeFolder(home: string): string {
 function withoutClaude(searched: string): string {
   return searched
     .split(path.delimiter)
-    .filter((folder) => !existsSync(path.join(folder, 'claude')))
+    .filter((folder) =>
+      CLAUDE_NAMES.every((name) => !existsSync(path.join(folder, name))),
+    )
     .join(path.delimiter)
 }
 
@@ -196,7 +215,7 @@ export async function answerAsClaude(
   const file = path.join(claudeFolder(home), 'sessions.json')
   // Swapped in one step, or a read in between would find half an answer
   await writeFile(`${file}.next`, JSON.stringify(sessions))
-  await rename(`${file}.next`, file)
+  await patiently(() => rename(`${file}.next`, file))
 }
 
 /** Builds a situation in the empty folder it is given, which acts as home. */
@@ -239,7 +258,7 @@ export async function buildSituation(
   if (claude !== 'missing') {
     await answerAsClaude(home, claude === 'slow' ? [] : claude)
     await writeFile(
-      path.join(claudeFolder(home), 'claude'),
+      path.join(claudeFolder(home), IS_WINDOWS ? 'claude.cmd' : 'claude'),
       madeUpClaude(claude === 'slow'),
       { mode: 0o755 },
     )

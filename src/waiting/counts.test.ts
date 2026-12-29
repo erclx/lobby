@@ -15,7 +15,10 @@ describe('counting who waits', () => {
     root = await realpath(await mkdtemp(path.join(tmpdir(), 'lobby-counts-')))
   })
 
-  afterEach(() => rm(root, { recursive: true, force: true }))
+  // Windows holds a file for a moment after the program that had it ends
+  afterEach(() =>
+    rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+  )
 
   async function makeFolders(...names: readonly string[]): Promise<void> {
     await Promise.all(
@@ -63,7 +66,7 @@ describe('counting who waits', () => {
     )
     return Object.fromEntries(
       [...counts].map(([real, waiting]) => [
-        path.relative(root, real),
+        path.relative(root, real).replaceAll(path.sep, '/'),
         waiting,
       ]),
     )
