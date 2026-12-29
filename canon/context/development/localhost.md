@@ -15,7 +15,7 @@ It takes the name of a situation, such as `bun run dev empty`, and shares the si
 
 ### `scripts/dev/`
 
-Holds the parts of the command. It packages Lobby, starts Microsoft's server on `127.0.0.1` with a random key, and serves a small opening page that forwards to it. The page opens with no banner, Welcome tab, or empty panel, so a film shows little but Lobby. A film needs a fresh server, and about 9 seconds for VS Code to load.
+Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. A film needs a fresh server and 9 seconds to load, since a slow page draws an empty panel until the helper in `close-panel/` closes it.
 
 - The opening page starts at port 8420 and takes the next free one, so each worktree can serve its own
 - A link points at the opening page, which holds the key, so the key never reaches a pull request
