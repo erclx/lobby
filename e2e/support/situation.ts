@@ -15,6 +15,8 @@ const SITUATIONS = {
 
 export type Situation = keyof typeof SITUATIONS
 
+export const SITUATION_NAMES: readonly string[] = Object.keys(SITUATIONS)
+
 function isSituation(name: string): name is Situation {
   return Object.hasOwn(SITUATIONS, name)
 }
@@ -22,8 +24,9 @@ function isSituation(name: string): name is Situation {
 /** Checks a name somebody typed, and names the ones that work when it is wrong. */
 export function readSituation(name: string): Situation {
   if (isSituation(name)) return name
-  const names = Object.keys(SITUATIONS).join(', ')
-  throw new Error(`There is no situation called ${name}. Try one of: ${names}.`)
+  throw new Error(
+    `There is no situation called ${name}. Try one of: ${SITUATION_NAMES.join(', ')}.`,
+  )
 }
 
 export function buildSituation(name: Situation, home: string): Promise<string> {

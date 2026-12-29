@@ -32,7 +32,7 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, and sets the theme, the situation, and whether VS Code trusts the folder with `test.use`.
 
 - `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
-- `situation.ts` names what the list can show and builds the made-up projects for it. A feature adds the situations it needs there.
+- `situation.ts` names what the list can show and builds the made-up projects for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
 ### `test-results/`
 

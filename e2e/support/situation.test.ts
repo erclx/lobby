@@ -4,7 +4,8 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { buildSituation, readSituation } from './situation'
+import tasks from '../../.vscode/tasks.json'
+import { buildSituation, readSituation, SITUATION_NAMES } from './situation'
 
 describe('situation', () => {
   let home: string
@@ -21,6 +22,12 @@ describe('situation', () => {
 
   it('refuses a name every object carries', () => {
     expect(() => readSituation('constructor')).toThrow(/constructor/)
+  })
+
+  it('offers every name in the VS Code task', () => {
+    const picker = tasks.inputs.find(({ id }) => id === 'situation')
+
+    expect(picker?.options).toEqual(SITUATION_NAMES)
   })
 
   it('builds a made-up project and gives back the one to open', async () => {
