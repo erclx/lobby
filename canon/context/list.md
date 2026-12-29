@@ -1,0 +1,35 @@
+---
+title: List
+description: The list file every window shares, how a save takes the lock, LOBBY_HOME for a test copy, undo, and the search for projects
+---
+
+# List
+
+## Overview
+
+Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. What VS Code allows a row or a section to do is in `canon/context/extension.md`.
+
+The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when that is set. `LOBBY_HOME` names another folder and wins over both, which is how a test copy stays away from the real list.
+
+## Layout
+
+### `src/list/`
+
+Holds the rules, the file, the search, and the parts VS Code draws. A rule is a plain function that takes the list and returns the new one with a sentence for the person, and the VS Code parts hold no rule of their own.
+
+- A save takes the lock, reads the file again, runs one rule, and swaps the file in one step, so no save builds on an old copy
+- Every window watches the folder, and reads the file again when it comes to the front, since some folders send no events
+- Fields and kinds of undo a Lobby does not know stay in the file. A higher `version` makes the list read-only, so raise it only when an older Lobby would do damage.
+- Undo sits in the file with the last 20 changes, and works on the list as it is now, so what another window did since stays
+- The first run is the one that makes the file, so deleting the file brings the welcome back
+
+### `src/list/fixtures/`
+
+Holds a small program the tests start several times over, since only separate programs can prove the lock.
+
+## Gotchas
+
+- Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
+- A project keeps the path the person chose, links included, so compare two folders through `realFolder` and never by their text
+- VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
+- `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search

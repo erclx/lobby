@@ -25,7 +25,7 @@ What the docs leave open gets tried in a real window, and what that shows goes u
 
 ### `src/`
 
-Holds `extension.ts`, which VS Code loads, and adds the Lobby section and its commands.
+Holds `extension.ts`, which VS Code loads, and which puts the parts together. The list itself sits in `src/list/`, per `canon/context/list.md`.
 
 ### `src/cli/`
 

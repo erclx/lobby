@@ -47,6 +47,7 @@ A quiet list that reads as part of VS Code. A row says what its project is and w
 | -------- | --------------------------------------------------------------------------------------------------------- |
 | `list`   | A click, `Enter`, or `l` brings the project's window to the front, or opens it when closed                |
 | `list`   | A row reads `here`, `closed`, `opening`, or nothing when its window is open                               |
+| `list`   | A project whose folder is gone reads `folder not found`, and a right-click offers to find the folder      |
 | `list`   | The waiting number shows at the right, and reads `9+` past nine                                           |
 | `list`   | A pencil and a trash can show to the left of the number on the row under the pointer                      |
 | `list`   | A key acts on the row the keyboard is on, never on the row clicked last, and does nothing when unsure     |

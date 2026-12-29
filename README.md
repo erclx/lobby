@@ -12,7 +12,7 @@ Switch between your VS Code projects, and see where Claude Code is waiting.
 </div>
 
 > [!NOTE]
-> Lobby is being built and has no release yet. This version adds an empty section to the Explorer and nothing more.
+> Lobby is being built and has no release yet. This version keeps your projects in one list that every window shows, and a click on a project does nothing yet.
 
 ## What it will do
 
@@ -34,7 +34,7 @@ bun run package
 code --install-extension lobby.vsix
 ```
 
-Press `Alt+L` to open the Lobby section in the Explorer.
+Press `Alt+L` to open the Lobby section in the Explorer, then `+` to add a project. [Getting started](https://github.com/erclx/lobby/blob/main/docs/getting-started.md) has the rest.
 
 ## Docs
 
