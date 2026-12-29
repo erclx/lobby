@@ -132,6 +132,7 @@ async function main(): Promise<void> {
       keyFile,
       '--telemetry-level',
       'off',
+      '--disable-workspace-trust',
       '--default-folder',
       stage.project,
     ],
