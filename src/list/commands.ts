@@ -4,14 +4,17 @@ import path from 'node:path'
 
 import * as vscode from 'vscode'
 
+import { chooseIcon } from './choose-icon'
 import { isGone, realFolder } from './folder'
 import {
   addProject,
   type Answer,
+  findProject,
   pointProject,
   type ProjectList,
   projectName,
   removeProject,
+  setIcon,
   shortFolder,
   undoChange,
 } from './projects'
@@ -217,6 +220,30 @@ export function registerCommands(
         pointProject(list, from, to, randomUUID(), realFolder),
       )
       if (!changed) void vscode.window.showInformationMessage(says)
+    },
+    async changeTheIcon(row) {
+      const folder = row?.folder ?? openFolder()
+      if (!folder) {
+        void vscode.window.showInformationMessage('Open a project first.')
+        return
+      }
+      const { list } = await store.read()
+      const project = findProject(list, folder, realFolder)
+      if (!project) {
+        void vscode.window.showInformationMessage(
+          `${projectName(folder)} is not on the list.`,
+        )
+        return
+      }
+      const choice = await chooseIcon(project)
+      if (!choice) return
+      const { changed, says } = await save((now) =>
+        setIcon(now, project.path, choice.icon, randomUUID()),
+      )
+      // The row shows it, unless the section is out of sight
+      if (!changed || !view.isVisible) {
+        void vscode.window.showInformationMessage(says)
+      }
     },
     undo: () => undo(),
     openTheListFile: () => openListFile(store),

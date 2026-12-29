@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import type { Icon } from '../../src/list/icon'
 import { NEW_LIST } from '../../src/list/projects'
 
 /** Made-up projects, each given from the made-up home folder. */
@@ -9,11 +10,16 @@ interface Setup {
   folders: readonly [string, ...string[]]
   /** The ones on the list. Without it, Lobby has never run. */
   list?: readonly string[]
+  /** Icons by project, with each image given from the made-up home folder. */
+  icons?: Readonly<Record<string, Icon>>
+  /** The images there are, each by its color. */
+  images?: Readonly<Record<string, string>>
 }
 
 const ALPHA = 'repos/alpha'
 const BRAVO = 'repos/bravo'
 const CHARLIE = 'repos/charlie'
+const DELTA = 'repos/delta'
 const ECHO = 'repos/tools/echo'
 
 /** What the list shows, by name. */
@@ -35,6 +41,20 @@ const SITUATIONS = {
   'not-listed': {
     folders: [ECHO, ALPHA, BRAVO],
     list: [ALPHA, BRAVO],
+  },
+  icons: {
+    folders: [ALPHA, BRAVO, CHARLIE, DELTA],
+    list: [ALPHA, BRAVO, CHARLIE, DELTA, ECHO],
+    icons: {
+      [ALPHA]: { name: 'rocket', color: 'blue' },
+      [BRAVO]: { dark: 'pictures/sun.svg', light: 'pictures/moon.svg' },
+      [DELTA]: { dark: 'pictures/gone.svg', light: 'pictures/gone.svg' },
+      [ECHO]: { name: 'heart', color: 'red' },
+    },
+    images: {
+      'pictures/sun.svg': 'turquoise',
+      'pictures/moon.svg': 'navy',
+    },
   },
 } as const satisfies Record<string, Setup>
 
@@ -73,12 +93,25 @@ export function readSituation(name: string): Situation {
   )
 }
 
+/** A round image, plain enough to tell apart by its color alone. */
+function drawImage(color: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="${color}"/></svg>`
+}
+
+function placeIcon(icon: Icon, home: string): Icon {
+  if ('name' in icon) return icon
+  return {
+    dark: path.join(home, icon.dark),
+    light: path.join(home, icon.light),
+  }
+}
+
 /** Builds a situation in the empty folder it is given, which acts as home. */
 export async function buildSituation(
   name: Situation,
   home: string,
 ): Promise<Stage> {
-  const { folders, list }: Setup = SITUATIONS[name]
+  const { folders, list, icons = {}, images = {} }: Setup = SITUATIONS[name]
   const lobby = path.join(home, 'lobby')
   await Promise.all([
     mkdir(lobby),
@@ -88,9 +121,20 @@ export async function buildSituation(
     ...folders.map((folder) =>
       mkdir(path.join(home, folder, '.git'), { recursive: true }),
     ),
+    ...Object.entries(images).map(async ([name, color]) => {
+      const file = path.join(home, name)
+      await mkdir(path.dirname(file), { recursive: true })
+      await writeFile(file, drawImage(color))
+    }),
   ])
   if (list) {
-    const projects = list.map((folder) => ({ path: path.join(home, folder) }))
+    const projects = list.map((folder) => {
+      const icon = icons[folder]
+      return {
+        path: path.join(home, folder),
+        ...(icon && { icon: placeIcon(icon, home) }),
+      }
+    })
     await writeFile(
       path.join(lobby, 'list.json'),
       JSON.stringify({ ...NEW_LIST, projects }),

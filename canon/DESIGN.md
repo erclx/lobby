@@ -33,7 +33,8 @@ A quiet list that reads as part of VS Code. A row says what its project is and w
 
 ## Iconography
 
-- Use VS Code's built-in icons for actions, and a project's own logo for its row when it has one.
+- Use VS Code's built-in icons for actions.
+- A project has the plain window icon until the person picks another, and Lobby never looks for a logo.
 - A project's icon never changes to say it waits, since the number does that.
 
 ## Mark

@@ -33,7 +33,15 @@ Dragging, and the keys that do the same.
 
 ## Change an icon
 
-The project’s own logo, a VS Code icon in a color, or an image for dark and one for light.
+Every project starts with the same plain icon, and Lobby never looks for a logo in its folder. Give a project an icon of its own when you want to find it faster.
+
+1. Point at the project and press the pencil, or right-click it and pick **Change icon**.
+2. Pick **A VS Code icon** and then a color, or pick **An image** from a file.
+3. For an image, pick the same one or another for light themes.
+
+To go back, pick **The plain icon** in the first box. **Lobby: Undo** takes back a changed icon too. Closing a box changes nothing.
+
+Lobby does not copy your image, so keep it where it is. When it is missing, the project shows the plain icon, and pointing at the row says where the image was. Put it back there and it shows again.
 
 ## Remove a project
 

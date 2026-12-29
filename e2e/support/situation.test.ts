@@ -56,6 +56,31 @@ describe('situation', () => {
     ])
   })
 
+  it('gives projects icons, with an image and a folder that are missing', async () => {
+    const { env } = await buildSituation('icons', home)
+
+    const { list } = await createStore(env.LOBBY_HOME).read()
+
+    expect(list.projects.map(({ icon }) => icon)).toEqual([
+      { name: 'rocket', color: 'blue' },
+      {
+        dark: path.join(home, 'pictures/sun.svg'),
+        light: path.join(home, 'pictures/moon.svg'),
+      },
+      undefined,
+      {
+        dark: path.join(home, 'pictures/gone.svg'),
+        light: path.join(home, 'pictures/gone.svg'),
+      },
+      { name: 'heart', color: 'red' },
+    ])
+    expect(await readdir(path.join(home, 'repos'))).not.toContain('tools')
+    expect(await readdir(path.join(home, 'pictures'))).toEqual([
+      'moon.svg',
+      'sun.svg',
+    ])
+  })
+
   it('leaves out the folder of a missing project', async () => {
     await buildSituation('folder-missing', home)
 

@@ -11,7 +11,8 @@
         "projects",
         "folder-missing",
         "same-name",
-        "not-listed"
+        "not-listed",
+        "icons"
       ],
       "default": "empty"
     }
