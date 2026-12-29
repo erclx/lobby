@@ -7,13 +7,50 @@ import { showFirstRun } from './list/first-run'
 import { createStore, listFolder } from './list/store'
 import { createListView } from './list/view'
 import { createNumbers } from './waiting/numbers'
+import { createDesktop, hasDesktop, startPowerShell } from './windows/desktop'
+import script from './windows/desktop.ps1'
 import { createSwitcher, thisWindow } from './windows/go'
-import { answerFolders, createRoster } from './windows/roster'
+import { createLineUp, type LineUp } from './windows/line-up'
+import { answerFolders, createRoster, type Roster } from './windows/roster'
 import { listenAsWindow, windowsFolder } from './windows/socket'
 
 /** What Alt+L passes, by where the keyboard is when it is pressed. */
 interface FocusArgs {
   from?: string
+}
+
+const LINE_UP_WIDTH = 1920
+
+/** The width asked for, or the default for anything VS Code marks as wrong. */
+function lineUpWidth(settings: vscode.WorkspaceConfiguration): number {
+  const width = settings.get<unknown>('lobby.lineUpWidth')
+  return typeof width === 'number' && width >= 400 ? width : LINE_UP_WIDTH
+}
+
+/** Readies lining up, or nothing where Lobby cannot reach the desktop. */
+function prepareLineUp(roster: Roster): LineUp | undefined {
+  const { platform, env } = process
+  const { remoteName, uiKind } = vscode.env
+  const isWeb = uiKind === vscode.UIKind.Web
+  if (!hasDesktop({ platform, remoteName, isWeb })) return undefined
+  return createLineUp({
+    desktop: createDesktop(() => startPowerShell(script, platform, env), {
+      home: homedir(),
+      env,
+    }),
+    suffix: remoteName === 'wsl' ? ` [WSL: ${env.WSL_DISTRO_NAME}]` : '',
+    openWindows: async () => {
+      await roster.look()
+      return [thisWindow(), ...roster.windows()]
+    },
+    look: () => {
+      const settings = vscode.workspace.getConfiguration()
+      return {
+        separator: settings.get('window.titleSeparator', ' - '),
+        width: lineUpWidth(settings),
+      }
+    },
+  })
 }
 
 /** Lets the other windows ask this one what it has open. */
@@ -35,6 +72,10 @@ export async function activate(
   const roster = createRoster(windows)
   const switcher = createSwitcher(roster)
   const view = createListView(store, switcher)
+  const lineUp = prepareLineUp(roster)
+  if (lineUp) {
+    void vscode.commands.executeCommand('setContext', 'lobby.canLineUp', true)
+  }
   context.subscriptions.push(
     switcher,
     view,
@@ -44,7 +85,7 @@ export async function activate(
       home: homedir(),
       env: process.env,
     }),
-    ...registerCommands(store, view, switcher),
+    ...registerCommands(store, view, switcher, lineUp),
     vscode.commands.registerCommand(
       'lobby.focusTheList',
       (args?: FocusArgs) => {
