@@ -36,10 +36,7 @@ describe('talking to the script', () => {
 
   afterEach(() => rm(folder, { recursive: true, force: true }))
 
-  /**
-   * Stands in for PowerShell with a few lines of Node.js. It runs outside the
-   * folder, since Windows removes no folder a program still runs in.
-   */
+  /** Stands in for PowerShell, away from the folder so that can be removed. */
   async function speaking(lines: string, patience?: number) {
     const file = path.join(folder, 'script.cjs')
     await writeFile(file, lines)
