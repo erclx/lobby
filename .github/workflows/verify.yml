@@ -70,10 +70,14 @@ jobs:
       - name: Unit Tests
         run: bun run test:run
 
-  window:
-    name: 🎭 Window Tests
+  window-parts:
+    name: 🎭 Window Tests, Part ${{ matrix.part }} of ${{ strategy.job-total }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -93,15 +97,29 @@ jobs:
           key: vscode-${{ runner.os }}-${{ hashFiles('e2e/support/vscode.ts') }}
 
       - name: Window Tests
-        run: bun run test:window
+        run: bun run test:window --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
       - name: Upload Pictures and Clips
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: window-results
+          name: window-results-${{ matrix.part }}
           path: test-results/
           retention-days: 7
+
+  # GitHub requires this name before a merge, whatever the number of parts.
+  # It always runs, since a skipped check counts as passed.
+  window:
+    name: 🎭 Window Tests
+    needs: window-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Every Part Passed
+        env:
+          RESULT: ${{ needs.window-parts.result }}
+        run: test "$RESULT" = success
 
   # Slower than the Linux run, so a pull request does not wait for it
   systems:
