@@ -20,7 +20,7 @@ Holds the parts of the command. It packages Lobby, starts Microsoft's server on 
 - The opening page starts at port 8420 and takes the next free one, so each worktree can serve its own
 - A link points at the opening page, which holds the key, so the key never reaches a pull request
 - The opening page answers a request for `localhost` or `127.0.0.1` alone, since a website can point a name of its own at this machine
-- A guard process owns the server and the made-up folder, and removes both however the command ends, a kill included
+- A guard process owns the server and the made-up folder, and removes both once the command ends, even by a kill. Killing the guard too leaves the folder in the system's temporary folder.
 
 ## Gotchas
 
