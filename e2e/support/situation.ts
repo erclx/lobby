@@ -44,11 +44,12 @@ const SITUATIONS = {
   },
   icons: {
     folders: [ALPHA, BRAVO, CHARLIE, DELTA],
-    list: [ALPHA, BRAVO, CHARLIE, DELTA],
+    list: [ALPHA, BRAVO, CHARLIE, DELTA, ECHO],
     icons: {
       [ALPHA]: { name: 'rocket', color: 'blue' },
       [BRAVO]: { dark: 'pictures/sun.svg', light: 'pictures/moon.svg' },
       [DELTA]: { dark: 'pictures/gone.svg', light: 'pictures/gone.svg' },
+      [ECHO]: { name: 'heart', color: 'red' },
     },
     images: {
       'pictures/sun.svg': 'turquoise',

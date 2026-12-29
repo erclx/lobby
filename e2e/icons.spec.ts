@@ -160,6 +160,19 @@ test.describe('project icons', () => {
     )
   })
 
+  test('an icon turns gray while the folder of its project is gone', async ({
+    window,
+  }, testInfo) => {
+    await goToRow(window)
+    await expect(projectRow(window, 'echo')).toContainText('folder not found')
+
+    const icon = iconOf(window, 'echo')
+    await expect(icon).toHaveClass(/codicon-heart/)
+    // The dark theme's color for what is turned off, in place of the red picked
+    await expect(icon).toHaveCSS('color', 'rgba(204, 204, 204, 0.5)')
+    await window.screenshot({ path: testInfo.outputPath('gone.png') })
+  })
+
   test('every icon offered is one VS Code draws', async ({ window }) => {
     await goToRow(window)
 

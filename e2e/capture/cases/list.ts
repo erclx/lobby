@@ -34,6 +34,6 @@ export const LIST_CASES: readonly CaptureCase[] = [
   {
     name: 'icons',
     situation: 'icons',
-    arrange: showRows('alpha', 'bravo', 'charlie', 'delta'),
+    arrange: showRows('alpha', 'bravo', 'charlie', 'delta', 'echo'),
   },
 ]

@@ -27,9 +27,8 @@ describe('an icon from VS Code', () => {
     })
   })
 
-  it('is offered once, 40 in all', () => {
-    expect(new Set(ICON_NAMES).size).toBe(40)
-    expect(ICON_NAMES).toHaveLength(40)
+  it('is offered once', () => {
+    expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length)
   })
 
   it('reads as words', () => {

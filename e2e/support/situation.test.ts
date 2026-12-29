@@ -56,7 +56,7 @@ describe('situation', () => {
     ])
   })
 
-  it('gives projects icons, one of them an image that is missing', async () => {
+  it('gives projects icons, with an image and a folder that are missing', async () => {
     const { env } = await buildSituation('icons', home)
 
     const { list } = await createStore(env.LOBBY_HOME).read()
@@ -72,7 +72,9 @@ describe('situation', () => {
         dark: path.join(home, 'pictures/gone.svg'),
         light: path.join(home, 'pictures/gone.svg'),
       },
+      { name: 'heart', color: 'red' },
     ])
+    expect(await readdir(path.join(home, 'repos'))).not.toContain('tools')
     expect(await readdir(path.join(home, 'pictures'))).toEqual([
       'moon.svg',
       'sun.svg',
