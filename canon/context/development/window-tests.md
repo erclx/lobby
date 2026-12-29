@@ -49,5 +49,6 @@ Holds what a run leaves, and git ignores it. Each test gets a folder with its pi
 VS Code is an Electron app, which Playwright drives in ways a web page never meets.
 
 - Playwright reads a badge only through its `::after` content, since VS Code draws the number in CSS.
+- A picture of one element lets go of the pointer, so a state that needs hovering is gone from it. Use the keyboard to reach that state.
 - Playwright calls its support for Electron apps experimental, so a new version of it can change how a window starts.
 - VS Code's own variables, such as `VSCODE_*`, tie a new window to the one the test ran from. The fixture drops them.
