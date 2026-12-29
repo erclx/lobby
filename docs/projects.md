@@ -6,11 +6,22 @@ description: What each row says, and how to add, reorder, open, close, and remov
 # Projects
 
 > [!NOTE]
-> This page is an outline. Each part gets written with the feature it covers.
+> Lobby has no release yet. The parts below that are one line long get written with the features they cover.
 
 ## What a row says
 
-`here`, `closed`, `opening`, and `folder not found`, and what no word means.
+`here`, `closed`, and `opening`, and what no word means.
+
+Two projects with the same name also show the folder each one is in.
+
+## Find a folder that moved
+
+A project reads `folder not found` when its folder was moved, renamed, or deleted. Lobby leaves it on the list until you decide.
+
+1. Right-click the project and pick **Find the folder**.
+2. Pick the folder where it is now.
+
+The project keeps its place on the list.
 
 ## Open and close a window
 
@@ -26,4 +37,6 @@ The project’s own logo, a VS Code icon in a color, or an image for dark and on
 
 ## Remove a project
 
-What stays untouched, and how to undo it.
+Press the trash can on its row, or right-click the row and pick **Take it off the list**. Its folder and files stay as they are.
+
+The message that follows has an **Undo** button, which puts the project back in its place. Later on, run **Lobby: Undo** from the Command Palette. It takes back the last change to the list, up to 20 changes, from whichever window made it.

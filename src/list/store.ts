@@ -1,0 +1,262 @@
+import { randomUUID } from 'node:crypto'
+import { type FSWatcher, watch } from 'node:fs'
+import {
+  access,
+  link,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
+import { uptime } from 'node:os'
+import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+
+import {
+  type Answer,
+  isProject,
+  isProjectList,
+  LIST_VERSION,
+  NEW_LIST,
+  type ProjectList,
+} from './projects'
+
+const LIST_FILE = 'list.json'
+const LOCK_FILE = 'list.lock'
+
+export const NEWER_LIST =
+  'A newer Lobby saved this list. Update Lobby to change it.'
+
+/** Why the list could not be read or saved, with words for the person. */
+export class ListError extends Error {
+  constructor(
+    readonly code: 'unreadable' | 'newer' | 'busy' | 'unwritable',
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+    this.name = 'ListError'
+  }
+}
+
+export interface SavedList {
+  list: ProjectList
+  /** Saved by a newer Lobby, so this one shows it and never changes it. */
+  isNewer: boolean
+}
+
+export interface Store {
+  /** The full path of the list file. */
+  readonly file: string
+  read(): Promise<SavedList>
+  /** Makes an empty list when there is none, and says whether it did. */
+  start(): Promise<boolean>
+  /** Runs one rule on the list as it is on disk now, and saves its answer. */
+  change(
+    rule: (list: ProjectList) => Answer,
+  ): Promise<{ changed: boolean; says: string }>
+  /** Calls back after any program saves. Returns how to stop. */
+  watch(heard: () => void): () => void
+}
+
+/** The folder holding the list, which `LOBBY_HOME` moves for a test copy. */
+export function listFolder(env: NodeJS.ProcessEnv, home: string): string {
+  return (
+    env.LOBBY_HOME ||
+    path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'lobby')
+  )
+}
+
+function codeOf(error: unknown): unknown {
+  return error instanceof Error && 'code' in error ? error.code : undefined
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch (error) {
+    return codeOf(error) !== 'ESRCH'
+  }
+}
+
+/**
+ * The lock's text when its owner is gone, and nothing while it is held. A
+ * restart hands old process numbers to new programs, so a lock from before it
+ * is dead whatever its number says.
+ */
+async function readDeadLock(lock: string): Promise<string | undefined> {
+  try {
+    const [text, { mtimeMs }] = await Promise.all([
+      readFile(lock, 'utf8'),
+      stat(lock),
+    ])
+    const startedAt = Date.now() - uptime() * 1000
+    if (mtimeMs < startedAt) return text
+    const pid = Number.parseInt(text, 10)
+    return pid > 0 && !isRunning(pid) ? text : undefined
+  } catch (error) {
+    if (codeOf(error) === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+/**
+ * Takes the lock, or says it is held. Only the holder of `<lock>.next` may
+ * replace a dead lock, and it looks again first, so a slow program never
+ * removes the lock a faster one just took.
+ */
+async function tryLock(lock: string, claim: string): Promise<boolean> {
+  try {
+    await link(claim, lock)
+    return true
+  } catch (error) {
+    if (codeOf(error) !== 'EEXIST') throw error
+  }
+  const dead = await readDeadLock(lock)
+  if (dead === undefined) return false
+  const next = `${lock}.next`
+  if (!(await tryLock(next, claim))) return false
+  if ((await readDeadLock(lock)) === dead) {
+    await rename(next, lock)
+    return true
+  }
+  await rm(next)
+  return false
+}
+
+export function createStore(
+  folder: string,
+  { patience = 10_000 }: { patience?: number } = {},
+): Store {
+  const file = path.join(folder, LIST_FILE)
+  const lock = path.join(folder, LOCK_FILE)
+
+  async function read(): Promise<SavedList> {
+    let value: unknown
+    try {
+      value = JSON.parse(await readFile(file, 'utf8'))
+    } catch (error) {
+      if (codeOf(error) === 'ENOENT') return { list: NEW_LIST, isNewer: false }
+      throw new ListError('unreadable', `Lobby cannot read ${file}.`, {
+        cause: error,
+      })
+    }
+    if (isNewerList(value)) {
+      const projects = Array.isArray(value.projects) ? value.projects : []
+      return {
+        list: { ...value, projects: projects.filter(isProject), undo: [] },
+        isNewer: true,
+      }
+    }
+    if (isProjectList(value)) return { list: value, isNewer: false }
+    throw new ListError('unreadable', `Lobby cannot read ${file}.`)
+  }
+
+  async function waitForLock(claim: string): Promise<void> {
+    const end = performance.now() + patience
+    while (!(await tryLock(lock, claim))) {
+      if (performance.now() > end) {
+        throw new ListError(
+          'busy',
+          `Another program is saving the list. If none is, delete ${lock}.`,
+        )
+      }
+      await pause(1 + Math.random() * 4)
+    }
+  }
+
+  async function whileLocked<T>(work: () => Promise<T>): Promise<T> {
+    const id = randomUUID()
+    const claim = `${lock}.${id}`
+    try {
+      await mkdir(folder, { recursive: true })
+      await writeFile(claim, `${process.pid} ${id}`)
+      try {
+        await waitForLock(claim)
+      } finally {
+        await rm(claim, { force: true })
+      }
+      try {
+        return await work()
+      } finally {
+        await rm(lock, { force: true })
+      }
+    } catch (error) {
+      if (codeOf(error) === undefined || error instanceof ListError) throw error
+      throw new ListError('unwritable', `Lobby cannot save ${file}.`, {
+        cause: error,
+      })
+    }
+  }
+
+  /** Call it with the lock held, since every save uses the same second file. */
+  async function write(list: ProjectList): Promise<void> {
+    const next = `${file}.next`
+    await writeFile(next, `${JSON.stringify(list, null, 2)}\n`, { flush: true })
+    await rename(next, file)
+  }
+
+  async function exists(): Promise<boolean> {
+    try {
+      await access(file)
+      return true
+    } catch (error) {
+      if (codeOf(error) === 'ENOENT') return false
+      throw error
+    }
+  }
+
+  return {
+    file,
+    read,
+
+    async start() {
+      if (await exists()) return false
+      return whileLocked(async () => {
+        if (await exists()) return false
+        await write(NEW_LIST)
+        return true
+      })
+    },
+
+    change: (rule) =>
+      whileLocked(async () => {
+        const { list, isNewer } = await read()
+        if (isNewer) {
+          throw new ListError('newer', NEWER_LIST)
+        }
+        const answer = rule(list)
+        const changed = answer.list !== list
+        if (changed) await write(answer.list)
+        return { changed, says: answer.says }
+      }),
+
+    watch(heard) {
+      let watcher: FSWatcher
+      try {
+        watcher = watch(folder, (_event, name) => {
+          if (name === null || name === LIST_FILE) heard()
+        })
+      } catch {
+        // Some folders send no events, and a window coming forward reads again
+        return () => {}
+      }
+      watcher.on('error', () => watcher.close())
+      return () => watcher.close()
+    },
+  }
+}
+
+function isNewerList(
+  value: unknown,
+): value is { version: number } & Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'version' in value &&
+    typeof value.version === 'number' &&
+    value.version > LIST_VERSION
+  )
+}

@@ -93,17 +93,17 @@ async function main(): Promise<void> {
   const home = await mkdtemp(path.join(tmpdir(), 'lobby-dev-'))
   const data = path.join(home, 'server')
   const extensions = path.join(home, 'extensions')
-  const projects = path.join(home, 'projects')
+  const made = path.join(home, 'home')
   const machine = path.join(data, 'data', 'Machine')
   const keyFile = path.join(home, 'key')
   const key = randomBytes(32).toString('hex')
   await Promise.all([
-    mkdir(projects),
+    mkdir(made),
     mkdir(machine, { recursive: true }),
     writeFile(keyFile, key, { mode: 0o600 }),
   ])
-  const [project] = await Promise.all([
-    buildSituation(situation, projects),
+  const [stage] = await Promise.all([
+    buildSituation(situation, made),
     writeFile(
       path.join(machine, 'settings.json'),
       JSON.stringify(QUIET_SETTINGS),
@@ -133,9 +133,13 @@ async function main(): Promise<void> {
       '--telemetry-level',
       'off',
       '--default-folder',
-      project,
+      stage.project,
     ],
-    { detached: true, env: cleanEnv(), stdio: ['pipe', 'pipe', 'inherit'] },
+    {
+      detached: true,
+      env: { ...cleanEnv(), ...stage.env },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
   )
   installLobby(command, extensions)
   guard.stdin.write('start\n')

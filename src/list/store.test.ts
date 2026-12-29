@@ -1,0 +1,258 @@
+import { execFile } from 'node:child_process'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { promisify } from 'node:util'
+
+import { build } from 'esbuild'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+
+import { addProject, NEW_LIST, type ProjectList } from './projects'
+import { createStore, listFolder } from './store'
+
+const run = promisify(execFile)
+
+const addAlpha = (list: ProjectList) =>
+  addProject(list, '/made-up/alpha', 'one', (folder) => folder)
+
+describe('where the list is kept', () => {
+  it.each([
+    ['the config folder', {}, '/home/sam/.config/lobby'],
+    [
+      'the config folder the system names',
+      { XDG_CONFIG_HOME: '/etc/sam' },
+      '/etc/sam/lobby',
+    ],
+    [
+      'the folder Lobby is told, over both',
+      { XDG_CONFIG_HOME: '/etc/sam', LOBBY_HOME: '/tmp/test' },
+      '/tmp/test',
+    ],
+    [
+      'the config folder when the variables are empty',
+      { XDG_CONFIG_HOME: '', LOBBY_HOME: '' },
+      '/home/sam/.config/lobby',
+    ],
+  ])('is %s', (_name, env, folder) => {
+    expect(listFolder(env, '/home/sam')).toBe(folder)
+  })
+})
+
+describe('the list file', () => {
+  let programs: string
+  let saver: string
+  let folder: string
+  let file: string
+
+  beforeAll(async () => {
+    programs = await mkdtemp(path.join(tmpdir(), 'lobby-saver-'))
+    saver = path.join(programs, 'saver.mjs')
+    await build({
+      entryPoints: ['src/list/fixtures/saver.ts'],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: saver,
+    })
+  })
+
+  afterAll(() => rm(programs, { recursive: true, force: true }))
+
+  beforeEach(async () => {
+    folder = await mkdtemp(path.join(tmpdir(), 'lobby-store-'))
+    file = path.join(folder, 'list.json')
+  })
+
+  afterEach(() => rm(folder, { recursive: true, force: true }))
+
+  it('is an empty list until somebody saves one', async () => {
+    const saved = await createStore(path.join(folder, 'later')).read()
+
+    expect(saved).toEqual({ list: NEW_LIST, isNewer: false })
+  })
+
+  it('is made by the first window alone', async () => {
+    const windows = [createStore(folder), createStore(folder)]
+
+    const made = await Promise.all(windows.map((store) => store.start()))
+
+    expect(made.toSorted()).toEqual([false, true])
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(NEW_LIST)
+  })
+
+  it('keeps a change, and leaves nothing else behind', async () => {
+    const { changed, says } = await createStore(folder).change(addAlpha)
+
+    expect(changed).toBe(true)
+    expect(says).toBe('alpha is on the list.')
+    expect((await createStore(folder).read()).list.projects).toEqual([
+      { path: '/made-up/alpha' },
+    ])
+    expect(await readdir(folder)).toEqual(['list.json'])
+  })
+
+  it('is left as it was by a change that changes nothing', async () => {
+    const text = JSON.stringify({
+      ...NEW_LIST,
+      projects: [{ path: '/made-up/alpha' }],
+    })
+    await writeFile(file, text)
+
+    const { changed } = await createStore(folder).change(addAlpha)
+
+    expect(changed).toBe(false)
+    expect(await readFile(file, 'utf8')).toBe(text)
+  })
+
+  it('keeps every field it does not know', async () => {
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...NEW_LIST,
+        groups: ['Work'],
+        projects: [{ path: '/made-up/bravo', icon: 'flask' }],
+      }),
+    )
+
+    await createStore(folder).change(addAlpha)
+
+    expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+      groups: ['Work'],
+      projects: [
+        { path: '/made-up/bravo', icon: 'flask' },
+        { path: '/made-up/alpha' },
+      ],
+    })
+  })
+
+  it.each([
+    ['broken text', '{ "version": 1, "projects": ['],
+    ['nothing at all', ''],
+    ['a project with no path', '{"version":1,"projects":[{}],"undo":[]}'],
+    [
+      'a path that is not full',
+      '{"version":1,"projects":[{"path":"a"}],"undo":[]}',
+    ],
+  ])('is never saved over when it holds %s', async (_name, text) => {
+    await writeFile(file, text)
+    const store = createStore(folder)
+
+    await expect(store.read()).rejects.toMatchObject({ code: 'unreadable' })
+    await expect(store.change(addAlpha)).rejects.toMatchObject({
+      code: 'unreadable',
+    })
+    expect(await store.start()).toBe(false)
+    expect(await readFile(file, 'utf8')).toBe(text)
+  })
+
+  it('can be read and not changed when a newer Lobby saved it', async () => {
+    const text = JSON.stringify({
+      version: 2,
+      projects: [{ path: '/made-up/bravo' }],
+      history: {},
+    })
+    await writeFile(file, text)
+    const store = createStore(folder)
+
+    const { list, isNewer } = await store.read()
+
+    expect(isNewer).toBe(true)
+    expect(list.projects).toEqual([{ path: '/made-up/bravo' }])
+    await expect(store.change(addAlpha)).rejects.toMatchObject({
+      code: 'newer',
+    })
+    expect(await readFile(file, 'utf8')).toBe(text)
+  })
+
+  it('says when it cannot be saved', async () => {
+    await writeFile(path.join(folder, 'taken'), '')
+
+    const store = createStore(path.join(folder, 'taken', 'lobby'))
+
+    await expect(store.change(addAlpha)).rejects.toMatchObject({
+      code: 'unwritable',
+    })
+  })
+
+  it('tells a window when another one changed it', async () => {
+    const heard = vi.fn()
+    const store = createStore(folder)
+    const stop = store.watch(heard)
+
+    await createStore(folder).change(addAlpha)
+
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled())
+    stop()
+  })
+
+  it('loses nothing when several programs save at once', async () => {
+    const names = ['a', 'b', 'c', 'd']
+
+    await Promise.all(
+      names.map((name) => run(process.execPath, [saver, folder, name, '25'])),
+    )
+
+    const { list } = await createStore(folder).read()
+    expect(new Set(list.projects.map((project) => project.path)).size).toBe(100)
+  }, 30_000)
+
+  it('loses nothing when several take over from a crashed program', async () => {
+    await run(process.execPath, [saver, folder, 'gone', 'crash'])
+    expect(await readdir(folder)).toContain('list.lock')
+    const names = ['a', 'b', 'c', 'd', 'e', 'f']
+
+    await Promise.all(
+      names.map((name) => run(process.execPath, [saver, folder, name, '5'])),
+    )
+
+    const { list } = await createStore(folder).read()
+    expect(list.projects).toHaveLength(30)
+    expect(await readdir(folder)).toEqual(['list.json'])
+  }, 30_000)
+
+  it('takes over from a program that crashed while taking over', async () => {
+    await run(process.execPath, [saver, folder, 'gone', 'crash'])
+    const lock = path.join(folder, 'list.lock')
+    await writeFile(`${lock}.next`, await readFile(lock))
+
+    await createStore(folder).change(addAlpha)
+
+    expect(await readdir(folder)).toEqual(['list.json'])
+  })
+
+  it('takes over a lock from before the machine started', async () => {
+    const lock = path.join(folder, 'list.lock')
+    await writeFile(lock, `${process.pid} old`)
+    await utimes(lock, 1, 1)
+
+    const { changed } = await createStore(folder).change(addAlpha)
+
+    expect(changed).toBe(true)
+  })
+
+  it('gives up on a lock that is held for too long', async () => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(path.join(folder, 'list.lock'), `${process.pid} held`)
+
+    const store = createStore(folder, { patience: 50 })
+
+    await expect(store.change(addAlpha)).rejects.toMatchObject({ code: 'busy' })
+  })
+})

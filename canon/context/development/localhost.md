@@ -7,7 +7,7 @@ description: What bun run dev serves, who can reach it, the license it runs unde
 
 ## Overview
 
-Owns `bun run dev`, which opens Lobby in VS Code's browser build with made-up projects, so a person or a session can click around in a change before it merges. The window tests cover what a script can prove, and nothing here replaces them.
+Owns `bun run dev`, which opens Lobby in VS Code's browser build with made-up projects, so a person or a session can click around in a change before it merges. It has a made-up home folder too, so the list and the projects on the page are never yours. The window tests cover what a script can prove, and nothing here replaces them.
 
 It takes the name of a situation, such as `bun run dev empty`, and shares the situations and the pinned VS Code version with the window tests. The first run downloads the browser build, about 230 MB, into `~/.cache/vscode-test`.
 

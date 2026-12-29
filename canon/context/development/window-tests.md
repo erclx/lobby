@@ -29,10 +29,10 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 
 ### `e2e/support/`
 
-Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, and sets the theme, the situation, and whether VS Code trusts the folder with `test.use`.
+Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, and a file to start in with `test.use`.
 
 - `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
-- `situation.ts` names what the list can show and builds the made-up projects for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
+- `situation.ts` names what the list can show, and builds the made-up home folder for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
 ### `test-results/`
 
@@ -49,5 +49,6 @@ Holds what a run leaves, and git ignores it. Each test gets a folder with its pi
 VS Code is an Electron app, which Playwright drives in ways a web page never meets.
 
 - Playwright reads a badge only through its `::after` content, since VS Code draws the number in CSS.
+- A picture of one element lets go of the pointer, so a state that needs hovering is gone from it. Use the keyboard to reach that state.
 - Playwright calls its support for Electron apps experimental, so a new version of it can change how a window starts.
 - VS Code's own variables, such as `VSCODE_*`, tie a new window to the one the test ran from. The fixture drops them.

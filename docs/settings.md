@@ -5,13 +5,22 @@ description: Every setting, and where Lobby keeps your list
 
 # Settings
 
-> [!NOTE]
-> This page is an outline. Each part gets written with the feature it covers.
-
 ## Settings
 
-One row per setting, with what it changes and its default.
+Open VS Code's settings and search for `lobby`.
+
+| Setting              | What it does                                                     | Default   |
+| -------------------- | ---------------------------------------------------------------- | --------- |
+| `lobby.searchFolder` | The folder searched for projects when you add one, 3 levels down | `~/repos` |
+
+When that folder does not exist, adding a project opens the folder picker. A project's own settings file cannot change it.
 
 ## Where your list is kept
 
-The file, how to back it up, and why each machine has its own.
+Lobby keeps the list in `~/.config/lobby/list.json`, or in `$XDG_CONFIG_HOME/lobby` when you set that. On Windows with WSL, that is inside WSL. Run **Lobby: Open the list file** to see it.
+
+- Copy the file to back it up
+- Each machine keeps its own, since the same project can sit in another folder there
+- Set `LOBBY_HOME` to a folder to keep the list somewhere else
+
+When Lobby cannot read the file, it says so and never saves over it. Fix the file, or delete it to start over.

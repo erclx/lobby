@@ -8,13 +8,49 @@ export function lobbySection(window: Page): Locator {
 }
 
 /**
- * Presses Alt+L until the keyboard is in the section. VS Code can take the
- * keyboard back while it is still starting, and a second press changes nothing.
+ * Presses Alt+L and waits for the keyboard to reach the section. A press moves
+ * the keyboard when it lands, so another one follows only when the first was
+ * lost, or it would land later and close whatever the test opened since.
  */
 export async function goToLobby(window: Page): Promise<void> {
-  const focused = lobbySection(window).locator(':focus')
+  const section = lobbySection(window)
+  // Until the section shows, VS Code does not know Lobby's keys either
+  await expect(section).toBeVisible({ timeout: 20_000 })
   await expect(async () => {
     await window.keyboard.press('Alt+L')
-    await expect(focused).toBeAttached({ timeout: 1_000 })
-  }).toPass({ timeout: 15_000 })
+    await expect(section.locator(':focus')).toBeAttached({ timeout: 10_000 })
+  }).toPass({ timeout: 25_000 })
+}
+
+/** Goes to a list that has rows, and waits until the keyboard is on one. */
+export async function goToRow(window: Page): Promise<void> {
+  await goToLobby(window)
+  await expect(keyboardRow(window)).toBeVisible()
+}
+
+/** One project's row, by the name of its folder. */
+export function projectRow(window: Page, name: string): Locator {
+  return lobbySection(window).getByRole('treeitem', {
+    name: new RegExp(`^${name},`),
+  })
+}
+
+/** The row the keyboard is on. */
+export function keyboardRow(window: Page): Locator {
+  return lobbySection(window).locator('.monaco-list:focus .focused')
+}
+
+/** The names on the list from top to bottom, whatever else each row says. */
+export function projectNames(window: Page): Locator {
+  return lobbySection(window).getByRole('treeitem').locator('.label-name')
+}
+
+/** The message at the bottom right holding this text. */
+export function message(window: Page, text: string): Locator {
+  return window.locator('.notification-toast').filter({ hasText: text })
+}
+
+/** The box at the top that commands open. */
+export function inputBox(window: Page): Locator {
+  return window.locator('.quick-input-widget')
 }
