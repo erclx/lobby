@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -364,7 +366,7 @@ describe('two projects of one name', () => {
   const projects = [work, play, alpha]
 
   it.each([
-    ['the home folder is shortened', work, '~/work'],
+    ['the home folder is shortened', work, path.join('~/work')],
     ['another folder is written out', play, '/srv/play'],
     ['a name of its own needs nothing', alpha, undefined],
   ])('are told apart by where they are, and %s', (_name, project, text) => {

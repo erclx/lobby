@@ -87,7 +87,8 @@ describe('situation', () => {
     expect(await readdir(path.join(home, 'repos'))).not.toContain('bravo')
   })
 
-  it.each([
+  // Nobody films a terminal on Windows, which has no Bash of its own
+  it.skipIf(process.platform === 'win32').each([
     ['a terminal on Linux', '-i', 'exit'],
     ['a terminal on macOS', '-il', 'logout'],
   ])('names nobody in %s, and keeps no history', async (_, flags, farewell) => {

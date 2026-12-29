@@ -14,7 +14,10 @@ describe('the search folder', () => {
     ['code', '/home/sam/code'],
     ['~other', '/home/sam/~other'],
   ])('set to %s is %s', (setting, folder) => {
-    expect(searchFolder(setting, '/home/sam')).toBe(folder)
+    // Windows puts a drive in front of these
+    const home = path.resolve('/home/sam')
+
+    expect(searchFolder(setting, home)).toBe(path.resolve(folder))
   })
 })
 
@@ -43,7 +46,9 @@ describe('finding projects', () => {
   it('looks three levels down and no further', async () => {
     await makeProjects('one', 'a/two', 'a/b/three', 'a/b/c/four')
 
-    expect(await found()).toEqual(['one', 'a/b/three', 'a/two'].toSorted())
+    expect(await found()).toEqual(
+      ['one', 'a/b/three', 'a/two'].map(path.normalize).toSorted(),
+    )
   })
 
   it('stops at each project', async () => {

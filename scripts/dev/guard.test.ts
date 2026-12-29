@@ -19,7 +19,8 @@ function isRunning(pid: number): boolean {
   }
 }
 
-describe('dev guard', () => {
+// `bun run dev` needs a Linux shell, which on Windows is WSL's
+describe.skipIf(process.platform === 'win32')('dev guard', () => {
   let folder: string
   let guard: ChildProcessByStdio<Writable, Readable, null>
 
