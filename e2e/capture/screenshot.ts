@@ -5,10 +5,12 @@ import type { Locator } from '@playwright/test'
 
 import { expect, test, THEME_NAMES } from '../support/window'
 import type { CaptureCase } from './capture-case'
+import { LIST_CASES } from './cases/list'
 import { SECTION_CASES } from './cases/section'
 
 /** One folder of pictures per part of the product, each with its own cases file. */
 const PARTS: Readonly<Record<string, readonly CaptureCase[]>> = {
+  list: LIST_CASES,
   section: SECTION_CASES,
 }
 
