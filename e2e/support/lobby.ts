@@ -2,9 +2,34 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 /** The Lobby section in the Explorer, title included. */
 export function lobbySection(window: Page): Locator {
-  return window
-    .locator('.pane')
-    .filter({ has: window.getByRole('button', { name: 'Lobby Section' }) })
+  return window.locator('.pane').filter({ has: sectionTitle(window) })
+}
+
+/** Its title, which folds it, and carries the total while it is folded. */
+export function sectionTitle(window: Page): Locator {
+  return window.getByRole('button', { name: /^Lobby( \(\d+\))? Section$/ })
+}
+
+/** Waits for a row's number, or `none`. VS Code draws it in CSS and in no text. */
+export async function expectNumber(
+  window: Page,
+  name: string,
+  number: string,
+): Promise<void> {
+  await expect(
+    projectRow(window, name).locator('.monaco-icon-label'),
+  ).toHaveCSS('content', number === 'none' ? 'none' : `"${number}"`, {
+    pseudo: 'after',
+    // A window at the back reads every 15 seconds
+    timeout: 25_000,
+  })
+}
+
+/** What Lobby says in the Status Bar. */
+export function statusTotal(window: Page): Locator {
+  return window.locator('.part.statusbar').getByRole('button', {
+    name: /^Lobby: /,
+  })
 }
 
 /**

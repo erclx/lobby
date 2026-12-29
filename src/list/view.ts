@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 
 import * as vscode from 'vscode'
 
+import { type Counts, isSame, totalOf } from '../waiting/counts'
 import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
 import { isGone, realFolder } from './folder'
 import { drawIcon, type DrawnIcon } from './icon'
@@ -15,6 +16,8 @@ import {
 import { ListError, NEWER_LIST, type Store } from './store'
 
 const LIST = 'lobby.list'
+
+const TITLE = 'Lobby'
 
 export interface ProjectRow {
   kind: 'project'
@@ -44,6 +47,10 @@ export interface ListView extends vscode.Disposable {
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
   redraw(): void
+  /** Fires after each refresh, when other projects can be on the list. */
+  readonly onDidRefresh: vscode.Event<void>
+  /** Shows how many sessions wait, or why nobody knows. */
+  showWaiting(counts: Counts, why?: string): void
   /** Puts the keyboard on the open project, or else on the first row. */
   focus(): Promise<void>
 }
@@ -51,6 +58,14 @@ export interface ListView extends vscode.Disposable {
 /** The folder this window has open, the first one when it has several. */
 export function openFolder(): string | undefined {
   return thisWindow().folders[0]
+}
+
+/**
+ * The address a project's number hangs on, since VS Code puts a number on
+ * nothing else. Its own scheme keeps the colors of Git away from the row.
+ */
+export function rowAddress(real: string): vscode.Uri {
+  return vscode.Uri.file(real).with({ scheme: 'lobby' })
 }
 
 async function buildRows(list: ProjectList): Promise<Row[]> {
@@ -103,17 +118,23 @@ function contextOf(state: ProjectState, isGone: boolean): string {
   return state === 'here' || state === 'open' ? 'projectOpen' : 'project'
 }
 
-function drawProject(row: ProjectRow, open: ProjectState): vscode.TreeItem {
-  const { folder, isGone, where, icon, missingImages } = row
+function drawProject(
+  row: ProjectRow,
+  open: ProjectState,
+  waiting: number,
+): vscode.TreeItem {
+  const { folder, real, isGone, where, icon, missingImages } = row
   const item = new vscode.TreeItem(projectName(folder))
   const word = isGone ? 'folder not found' : open
   // Most rows a person looks for are open, so those stay quiet
   const state = word === 'open' ? [] : [word]
   item.id = folder
+  item.resourceUri = rowAddress(real)
   item.description = [...state, ...(where ? [where] : [])].join(', ')
   item.tooltip = [
     projectName(folder),
     ...state,
+    ...(waiting > 0 ? [`${waiting} waiting`] : []),
     shortFolder(folder, homedir()),
     ...missingImages.map(
       (image) => `image not found at ${shortFolder(image, homedir())}`,
@@ -147,7 +168,13 @@ function drawAdd({ folder }: AddRow): vscode.TreeItem {
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
   let reads = 0
+  let counts: Counts = new Map()
+  /** Why there are no numbers, when there are none. */
+  let why: string | undefined
+  /** What to know about the list itself, which matters more than its numbers. */
+  let aboutList: string | undefined
   const changed = new vscode.EventEmitter<void>()
+  const refreshed = new vscode.EventEmitter<void>()
   const tree = vscode.window.createTreeView<Row>(LIST, {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
@@ -157,9 +184,24 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       getTreeItem: (row) =>
         row.kind === 'add'
           ? drawAdd(row)
-          : drawProject(row, switcher.stateOf(row.real)),
+          : drawProject(
+              row,
+              switcher.stateOf(row.real),
+              counts.get(row.real) ?? 0,
+            ),
     },
   })
+
+  /** Puts what waits above the rows, or in the title when those are folded. */
+  function drawAround(): void {
+    // Words above an empty list would take the place of its welcome
+    const words = aboutList ?? (rows.length > 0 ? why : undefined)
+    if (tree.message !== words) tree.message = words
+    const total = totalOf(counts)
+    const title = tree.visible || total === 0 ? TITLE : `${TITLE} (${total})`
+    if (tree.title !== title) tree.title = title
+  }
+  const watching = tree.onDidChangeVisibility(drawAround)
 
   async function read(): Promise<{
     rows: Row[]
@@ -189,13 +231,15 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     // A later read can finish first, and an older one must not cover it
     if (mine !== reads) return
     rows = next.rows
-    tree.message = next.message
+    aboutList = next.message
+    drawAround()
     await vscode.commands.executeCommand(
       'setContext',
       'lobby.listState',
       next.state,
     )
     changed.fire()
+    refreshed.fire()
   }
 
   return {
@@ -207,6 +251,14 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     },
     refresh,
     redraw: () => changed.fire(),
+    onDidRefresh: refreshed.event,
+    showWaiting(next, reason) {
+      const isNew = !isSame(counts, next)
+      counts = next
+      why = reason
+      drawAround()
+      if (isNew) changed.fire()
+    },
     async focus() {
       await refresh()
       const here = openFolder()
@@ -219,8 +271,10 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       else await vscode.commands.executeCommand(`${LIST}.focus`)
     },
     dispose() {
+      watching.dispose()
       tree.dispose()
       changed.dispose()
+      refreshed.dispose()
     },
   }
 }

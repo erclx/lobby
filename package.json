@@ -90,6 +90,16 @@
         "category": "Lobby"
       },
       {
+        "command": "lobby.goToNextWaiting",
+        "title": "Go to next waiting",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.countAgain",
+        "title": "Count again",
+        "category": "Lobby"
+      },
+      {
         "command": "lobby.addProject",
         "title": "Add project",
         "category": "Lobby",
@@ -201,11 +211,16 @@
         "args": {
           "from": "list"
         }
+      },
+      {
+        "command": "lobby.goToNextWaiting",
+        "key": "alt+shift+l"
       }
     ],
     "configurationDefaults": {
       "terminal.integrated.commandsToSkipShell": [
-        "lobby.focusTheList"
+        "lobby.focusTheList",
+        "lobby.goToNextWaiting"
       ]
     }
   },
