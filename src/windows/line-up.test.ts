@@ -51,7 +51,11 @@ class FakeDesktop implements Desktop {
     const area = { left: 0, top: 0, width: 3920, height: 1000 }
     const before = [...this.windows]
     await new Promise((resolve) => setImmediate(resolve))
-    const wanted = decide({ screen: { area, scale: 1 }, windows: before })
+    const wanted = decide({
+      screen: { area, scale: 1 },
+      screens: [area],
+      windows: before,
+    })
     const moved = wanted.filter(
       ({ handle }) =>
         !this.stuck.includes(handle) &&
@@ -201,6 +205,24 @@ describe('putting windows back', () => {
     await lineUp.putBack(windows)
 
     expect(desktop.frames).toEqual([AWAY])
+  })
+
+  it('leaves a window whose screen is gone, and says so', async () => {
+    const desktop = new FakeDesktop(
+      onDesktop(1, 'alpha', CENTER),
+      onDesktop(2, 'bravo', CENTER),
+    )
+    const gone = { ...AWAY, left: 20_000 }
+
+    const says = await lineUpOn(desktop).putBack([
+      { handle: 1, pid: 7, to: { kind: 'frame', ...AWAY } },
+      { handle: 2, pid: 7, to: { kind: 'frame', ...gone } },
+    ])
+
+    expect(desktop.frames).toEqual([AWAY, CENTER])
+    expect(says).toBe(
+      'Undid lining up the windows. One window stayed, since the screen it was on is gone.',
+    )
   })
 
   it('says so when every window closed since', async () => {

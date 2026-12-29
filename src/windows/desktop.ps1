@@ -42,6 +42,8 @@ public static class Desktop {
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point, uint otherwise);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint otherwise);
+  delegate bool EachMonitor(IntPtr monitor, IntPtr context, IntPtr rect, IntPtr unused);
+  [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr context, IntPtr clip, EachMonitor each, IntPtr unused);
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref Monitor info);
   [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
@@ -95,6 +97,16 @@ public static class Desktop {
   }
 
   public static Box Area() { AskForPixels(); return Fill(new Box(), InfoOf(MonitorFromPoint(new Point(), 1)).work); }
+
+  public static List<Box> Screens() {
+    AskForPixels();
+    var screens = new List<Box>();
+    EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, context, rect, unused) => {
+      screens.Add(Fill(new Box(), InfoOf(monitor).all));
+      return true;
+    }, IntPtr.Zero);
+    return screens;
+  }
 
   public static double Scale() {
     AskForPixels();
@@ -153,6 +165,7 @@ public static class Desktop {
   [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
   $seen = @{
     screen = @{ area = [Desktop]::Area(); scale = [Desktop]::Scale() }
+    screens = @([Desktop]::Screens())
     windows = @([Desktop]::Look())
   }
   [Console]::Out.WriteLine((ConvertTo-Json -InputObject $seen -Depth 4 -Compress))

@@ -46,7 +46,7 @@ describe('talking to the script', () => {
     )
   }
 
-  const SEEN = `console.log(JSON.stringify({ screen: { area: { left: 0, top: 0, width: 9, height: 9 }, scale: 1 }, windows: [] }))`
+  const SEEN = `console.log(JSON.stringify({ screen: { area: { left: 0, top: 0, width: 9, height: 9 }, scale: 1 }, screens: [], windows: [] }))`
 
   it('sends where windows go, and hears which ones moved', async () => {
     const desktop = await speaking(`${SEEN}

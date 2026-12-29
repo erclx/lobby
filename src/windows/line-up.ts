@@ -1,7 +1,7 @@
 import { projectName } from '../list/projects'
 import type { Desktop } from './desktop'
 import type { OpenWindow } from './roster'
-import { type LineUpPlan, planLineUp, type PutBack } from './spot'
+import { isOnScreen, type LineUpPlan, planLineUp, type PutBack } from './spot'
 
 /** What a press did, in words, and what undoes it. */
 export interface LinedUp {
@@ -27,8 +27,14 @@ function describeMissed(names: readonly string[]): string {
     : `The windows of ${inWords(names)} were not found, since their titles leave out those names.`
 }
 
+function describeUnsure(names: readonly string[]): string {
+  return names.length === 1
+    ? `The window of ${names[0]} was left alone, since that name can also mean an open project off the list.`
+    : `The windows of ${inWords(names)} were left alone, since those names can also mean an open project off the list.`
+}
+
 function describe(
-  { moves, missed, centered }: LineUpPlan,
+  { moves, missed, unsure, centered }: LineUpPlan,
   moved: number,
 ): string {
   const says: string[] = []
@@ -40,6 +46,7 @@ function describe(
     says.push(`Windows did not let Lobby move ${them}.`)
   }
   if (missed.length > 0) says.push(describeMissed(missed))
+  if (unsure.length > 0) says.push(describeUnsure(unsure))
   if (says.length > 0) return says.join(' ')
   return centered > 0
     ? 'Every window is already in the center.'
@@ -84,16 +91,27 @@ export function createLineUp({
     if (!projects.some((project) => project.isListed)) {
       return { says: 'No project on the list is open.', windows: [] }
     }
-    let plan: LineUpPlan = { moves: [], missed: [], centered: 0 }
+    let plan: LineUpPlan = {
+      moves: [],
+      missed: [],
+      unsure: [],
+      centered: 0,
+    }
     const moved = await desktop.move((seen) => {
       plan = planLineUp({ seen, projects, ...look() })
       return plan.moves
     })
-    const missed = plan.missed.map((name) =>
-      name.endsWith(suffix) ? name.slice(0, name.length - suffix.length) : name,
-    )
+    const asListed = (name: string): string =>
+      name.endsWith(suffix) ? name.slice(0, name.length - suffix.length) : name
     return {
-      says: describe({ ...plan, missed }, moved.size),
+      says: describe(
+        {
+          ...plan,
+          missed: plan.missed.map(asListed),
+          unsure: plan.unsure.map(asListed),
+        },
+        moved.size,
+      ),
       windows: plan.moves
         .filter(({ handle }) => moved.has(handle))
         .map(({ handle, pid, from }) => ({ handle, pid, to: from })),
@@ -101,9 +119,27 @@ export function createLineUp({
   }
 
   async function putBack(windows: readonly PutBack[]): Promise<string> {
-    const moved = await desktop.move(() => windows)
-    return moved.size > 0
-      ? 'Undid lining up the windows.'
+    let stranded = 0
+    const moved = await desktop.move((seen) => {
+      const open = windows.filter(({ handle, pid }) =>
+        seen.windows.some((one) => one.handle === handle && one.pid === pid),
+      )
+      const reachable = open.filter(({ to }) => isOnScreen(to, seen.screens))
+      stranded = open.length - reachable.length
+      return reachable
+    })
+    const says: string[] = []
+    if (moved.size > 0) says.push('Undid lining up the windows.')
+    if (stranded === 1) {
+      says.push('One window stayed, since the screen it was on is gone.')
+    }
+    if (stranded > 1) {
+      says.push(
+        `${stranded} windows stayed, since the screen they were on is gone.`,
+      )
+    }
+    return says.length > 0
+      ? says.join(' ')
       : 'No window went back, since each one is closed or minimized.'
   }
 

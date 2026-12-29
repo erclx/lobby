@@ -79,6 +79,7 @@ function isSeen(value: unknown): value is Seen {
     isRecord(value.screen) &&
     isRecord(value.screen.area) &&
     typeof value.screen.scale === 'number' &&
+    Array.isArray(value.screens) &&
     Array.isArray(value.windows)
   )
 }

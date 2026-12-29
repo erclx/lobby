@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   centerOf,
   type DesktopWindow,
+  isOnScreen,
   isPutBack,
   planLineUp,
   type ProjectWindow,
@@ -43,9 +44,13 @@ function lineUp(
   windows: readonly DesktopWindow[],
   projects: readonly ProjectWindow[],
   separator = ' - ',
-): { moves: string[]; missed: readonly string[] } {
-  const { moves, missed } = planLineUp({
-    seen: { screen: WIDE, windows },
+): {
+  moves: string[]
+  missed: readonly string[]
+  unsure: readonly string[]
+} {
+  const { moves, missed, unsure } = planLineUp({
+    seen: { screen: WIDE, screens: [WIDE.area], windows },
     projects,
     separator,
     width: 1920,
@@ -54,7 +59,7 @@ function lineUp(
     ({ handle }) =>
       windows.find((window) => window.handle === handle)?.title ?? '',
   )
-  return { moves: titles, missed }
+  return { moves: titles, missed, unsure }
 }
 
 describe('the center', () => {
@@ -96,7 +101,7 @@ describe('lining up', () => {
     const alpha = windowOf('notes.md - alpha - Visual Studio Code')
 
     const { moves } = planLineUp({
-      seen: { screen: WIDE, windows: [alpha] },
+      seen: { screen: WIDE, screens: [WIDE.area], windows: [alpha] },
       projects: [projectOf('alpha')],
       separator: ' - ',
       width: 1920,
@@ -201,7 +206,7 @@ describe('lining up', () => {
         [windowOf('echo - Visual Studio Code')],
         [projectOf('alpha'), projectOf('echo', false)],
       ),
-    ).toEqual({ moves: [], missed: ['alpha'] })
+    ).toEqual({ moves: [], missed: ['alpha'], unsure: [] })
   })
 
   it('leaves another project alone that shows a file of that name', () => {
@@ -213,6 +218,51 @@ describe('lining up', () => {
     ).toEqual([])
   })
 
+  it.each([
+    [
+      'has a twin off the list',
+      ['web - Visual Studio Code', 'web - Visual Studio Code'],
+      ['web', 'web'],
+    ],
+    [
+      'is also the name of the profile',
+      ['a.md - alpha - work - Visual Studio Code'],
+      ['work', 'alpha'],
+    ],
+  ])(
+    'leaves every window alone when a listed name %s, and names it',
+    (_why, titles, [listed = '', other = '']) => {
+      expect(
+        lineUp(
+          titles.map((title) => windowOf(title)),
+          [projectOf(listed), projectOf(other, false)],
+        ),
+      ).toEqual({ moves: [], missed: [], unsure: [listed] })
+    },
+  )
+
+  it.each([
+    ['old', 'web - old'],
+    ['web', 'web - old'],
+  ])('reads a listed %s apart from %s off the list', (listed, other) => {
+    const mine = `a.md - ${listed} - Visual Studio Code`
+
+    expect(
+      lineUp(
+        [windowOf(`a.md - ${other} - Visual Studio Code`), windowOf(mine)],
+        [projectOf(listed), projectOf(other, false)],
+      ),
+    ).toEqual({ moves: [mine], missed: [], unsure: [] })
+  })
+
+  it('counts a window for each listed project its title names', () => {
+    const title = 'a.md - alpha - work - Visual Studio Code'
+
+    expect(lineUp([windowOf(title)], [projectOf('alpha')]).moves).toEqual([
+      title,
+    ])
+  })
+
   it.each(['minimized', 'full'] as const)(
     'finds a %s window and leaves it alone',
     (state) => {
@@ -221,7 +271,7 @@ describe('lining up', () => {
           [windowOf('alpha - Visual Studio Code', { state })],
           [projectOf('alpha')],
         ),
-      ).toEqual({ moves: [], missed: [] })
+      ).toEqual({ moves: [], missed: [], unsure: [] })
     },
   )
 
@@ -237,6 +287,24 @@ describe('lining up', () => {
         [projectOf('alpha')],
       ).moves,
     ).toHaveLength(moved)
+  })
+})
+
+describe('a place on a screen', () => {
+  const screens = [
+    { left: 0, top: 0, width: 1920, height: 1080 },
+    { left: -1280, top: 200, width: 1280, height: 720 },
+  ]
+
+  it.each([
+    ['inside the main one', { left: 100, top: 100 }, true],
+    ['partly on the one beside it', { left: -1900, top: 300 }, true],
+    ['on one that is gone', { left: 1920, top: 100 }, false],
+    ['above every one', { left: 100, top: -700 }, false],
+  ])('%s', (_where, corner, expected) => {
+    const place = { ...corner, width: 800, height: 600 }
+
+    expect(isOnScreen(place, screens)).toBe(expected)
   })
 })
 
