@@ -30,6 +30,6 @@ Holds a small program the tests start several times over, since only separate pr
 ## Gotchas
 
 - Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
-- A project keeps the path the person chose, links included, so compare two folders through `realFolder` and never by their text
+- Two rows can lead to one folder through a link. `realFolder` decides whether a folder is already listed, and a row's exact path decides which row to take off or put back.
 - VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
 - `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search
