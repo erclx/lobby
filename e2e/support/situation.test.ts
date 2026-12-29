@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -150,6 +157,23 @@ describe('situation', () => {
         state: 'blocked',
         startedAt: expect.any(Number),
       })
+    })
+
+    it('answers with a real one beside the programs it needs', async () => {
+      const shared = path.join(home, 'shared')
+      await mkdir(shared)
+      await Promise.all(
+        ['/bin/cat', '/usr/bin/dirname'].map((program) =>
+          symlink(program, path.join(shared, path.basename(program))),
+        ),
+      )
+      await writeFile(path.join(shared, 'claude'), '#!/bin/sh\necho real\n', {
+        mode: 0o755,
+      })
+
+      const { env } = await buildSituation('projects', home, shared)
+
+      expect(askClaude(env)).toBe(`${path.join(home, 'bin/claude')}\n[]`)
     })
 
     it('is nowhere to be found when it is missing', async () => {

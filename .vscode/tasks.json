@@ -15,6 +15,7 @@
         "icons",
         "waiting",
         "counts-off",
+        "slow-counts",
         "no-claude"
       ],
       "default": "empty"

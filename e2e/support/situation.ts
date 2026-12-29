@@ -28,9 +28,10 @@ interface Setup {
   images?: Readonly<Record<string, string>>
   /**
    * What the made-up Claude Code answers. Without it, nobody has a session.
-   * `changed` answers in a way Lobby does not know, and `missing` is not there.
+   * `changed` answers in a way Lobby does not know, `slow` takes a while to
+   * say nobody waits, and `missing` is not there.
    */
-  claude?: readonly MadeUpSession[] | 'changed' | 'missing'
+  claude?: readonly MadeUpSession[] | 'changed' | 'slow' | 'missing'
 }
 
 const ALPHA = 'repos/alpha'
@@ -95,6 +96,11 @@ const SITUATIONS = {
     list: [ALPHA, BRAVO, CHARLIE],
     claude: 'changed',
   },
+  'slow-counts': {
+    folders: [ALPHA, BRAVO, CHARLIE],
+    list: [ALPHA, BRAVO, CHARLIE],
+    claude: 'slow',
+  },
   'no-claude': {
     folders: [ALPHA, BRAVO, CHARLIE],
     list: [ALPHA, BRAVO, CHARLIE],
@@ -114,11 +120,16 @@ const BASH_SETTINGS = `PS1='$ '
 unset HISTFILE
 `
 
-/** Answers the one question Lobby asks, and fails on any other. */
-const MADE_UP_CLAUDE = `#!/bin/sh
-[ "$*" = "agents --json --all" ] && exec cat "$(dirname "$0")/sessions.json"
-exit 1
+/**
+ * Answers the one question Lobby asks, and fails on any other. A slow one takes
+ * just less than the time after which Lobby gives up.
+ */
+function madeUpClaude(isSlow: boolean): string {
+  return `#!/bin/sh
+[ "$*" = "agents --json --all" ] || exit 1
+${isSlow ? 'sleep 4.5\n' : ''}exec cat "$(dirname "$0")/sessions.json"
 `
+}
 
 /** Bash reads the first on Linux, and the second in a terminal on macOS. */
 const BASH_FILES = ['.bashrc', '.bash_profile']
@@ -160,15 +171,12 @@ function claudeFolder(home: string): string {
   return path.join(home, 'bin')
 }
 
-/**
- * Puts the made-up folder first and leaves out every folder with a `claude` of
- * its own, so no window ever reads the person's real sessions.
- */
-function madeUpPath(home: string, searched: string): string {
-  const others = searched
+/** Leaves out every folder with a `claude`, for a situation that has none. */
+function withoutClaude(searched: string): string {
+  return searched
     .split(path.delimiter)
     .filter((folder) => !existsSync(path.join(folder, 'claude')))
-  return [claudeFolder(home), ...others].join(path.delimiter)
+    .join(path.delimiter)
 }
 
 /** Changes what the made-up Claude Code answers from now on. */
@@ -205,7 +213,11 @@ export async function buildSituation(
     claude = [],
   }: Setup = SITUATIONS[name]
   const lobby = path.join(home, 'lobby')
-  const PATH = madeUpPath(home, searched)
+  // First on it, the made-up one keeps the person's real sessions out
+  const PATH = [
+    claudeFolder(home),
+    claude === 'missing' ? withoutClaude(searched) : searched,
+  ].join(path.delimiter)
   await Promise.all([mkdir(lobby), mkdir(claudeFolder(home))])
   await Promise.all([
     ...BASH_FILES.map((file) =>
@@ -225,10 +237,12 @@ export async function buildSituation(
     }),
   ])
   if (claude !== 'missing') {
-    await answerAsClaude(home, claude)
-    await writeFile(path.join(claudeFolder(home), 'claude'), MADE_UP_CLAUDE, {
-      mode: 0o755,
-    })
+    await answerAsClaude(home, claude === 'slow' ? [] : claude)
+    await writeFile(
+      path.join(claudeFolder(home), 'claude'),
+      madeUpClaude(claude === 'slow'),
+      { mode: 0o755 },
+    )
   }
   if (list) {
     const projects = list.map((folder) => {
