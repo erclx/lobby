@@ -97,6 +97,25 @@ test.describe('on Windows', () => {
     // A window that is maximized again must not take the keyboard with it
     expect((await desktop.front()).split(' - ')).toContain('alpha')
   })
+
+  test('a window in full screen stays that way', async ({
+    window,
+    desktop,
+  }) => {
+    await goToRow(window)
+    const target = await desktop.app.browserWindow(window)
+    await target.evaluate((browserWindow) => browserWindow.setFullScreen(true))
+    await expect
+      .poll(() => target.evaluate((full) => full.isFullScreen()))
+      .toBe(true)
+
+    await lineUpFromPalette(window)
+
+    await expect(message(window, 'minimized or in full screen')).toBeVisible({
+      timeout: 20_000,
+    })
+    expect(await target.evaluate((full) => full.isFullScreen())).toBe(true)
+  })
 })
 
 test.describe('elsewhere', () => {
