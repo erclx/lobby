@@ -1,21 +1,54 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/**
- * What the list shows, by name. Each builds its made-up projects in the folder
- * it is given, and returns the one VS Code opens.
- */
+import { NEW_LIST } from '../../src/list/projects'
+
+/** Made-up projects, each given from the made-up home folder. */
+interface Setup {
+  /** The projects there are, the first of which VS Code opens. */
+  folders: readonly [string, ...string[]]
+  /** The ones on the list. Without it, Lobby has never run. */
+  list?: readonly string[]
+}
+
+const ALPHA = 'repos/alpha'
+const BRAVO = 'repos/bravo'
+const CHARLIE = 'repos/charlie'
+const ECHO = 'repos/tools/echo'
+
+/** What the list shows, by name. */
 const SITUATIONS = {
-  empty: async (home: string): Promise<string> => {
-    const project = path.join(home, 'alpha')
-    await mkdir(project)
-    return project
+  empty: { folders: [ALPHA, BRAVO, ECHO], list: [] },
+  'first-run': { folders: [ALPHA, BRAVO, ECHO] },
+  projects: {
+    folders: [ALPHA, BRAVO, CHARLIE, ECHO],
+    list: [ALPHA, BRAVO, CHARLIE],
   },
-} as const
+  'folder-missing': {
+    folders: [ALPHA, CHARLIE, ECHO],
+    list: [ALPHA, BRAVO, CHARLIE],
+  },
+  'same-name': {
+    folders: [ALPHA, 'repos/work/web', 'repos/play/web'],
+    list: [ALPHA, 'repos/work/web', 'repos/play/web'],
+  },
+  'not-listed': {
+    folders: [ECHO, ALPHA, BRAVO],
+    list: [ALPHA, BRAVO],
+  },
+} as const satisfies Record<string, Setup>
 
 export type Situation = keyof typeof SITUATIONS
 
 export const SITUATION_NAMES: readonly string[] = Object.keys(SITUATIONS)
+
+/** What a VS Code needs to show a situation. */
+export interface Stage {
+  /** The folder it opens. */
+  project: string
+  /** Keeps it to the made-up home, away from the person's own list. */
+  env: { HOME: string; LOBBY_HOME: string }
+}
 
 function isSituation(name: string): name is Situation {
   return Object.hasOwn(SITUATIONS, name)
@@ -29,6 +62,28 @@ export function readSituation(name: string): Situation {
   )
 }
 
-export function buildSituation(name: Situation, home: string): Promise<string> {
-  return SITUATIONS[name](home)
+/** Builds a situation in the empty folder it is given, which acts as home. */
+export async function buildSituation(
+  name: Situation,
+  home: string,
+): Promise<Stage> {
+  const { folders, list }: Setup = SITUATIONS[name]
+  const lobby = path.join(home, 'lobby')
+  await Promise.all([
+    mkdir(lobby),
+    ...folders.map((folder) =>
+      mkdir(path.join(home, folder, '.git'), { recursive: true }),
+    ),
+  ])
+  if (list) {
+    const projects = list.map((folder) => ({ path: path.join(home, folder) }))
+    await writeFile(
+      path.join(lobby, 'list.json'),
+      JSON.stringify({ ...NEW_LIST, projects }),
+    )
+  }
+  return {
+    project: path.join(home, folders[0]),
+    env: { HOME: home, LOBBY_HOME: lobby },
+  }
 }

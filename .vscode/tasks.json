@@ -5,7 +5,14 @@
       "id": "situation",
       "type": "pickString",
       "description": "What the list shows",
-      "options": ["empty"],
+      "options": [
+        "empty",
+        "first-run",
+        "projects",
+        "folder-missing",
+        "same-name",
+        "not-listed"
+      ],
       "default": "empty"
     }
   ],

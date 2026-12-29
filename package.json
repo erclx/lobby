@@ -33,6 +33,9 @@
       "supported": true
     }
   },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.cjs",
   "bin": {
     "lobby": "dist/lobby.cjs"
@@ -56,7 +59,23 @@
     "viewsWelcome": [
       {
         "view": "lobby.list",
-        "contents": "The projects you switch between will show here."
+        "contents": "Add the projects you switch between.",
+        "when": "lobby.listState == ready"
+      },
+      {
+        "view": "lobby.list",
+        "contents": "[Add this project](command:lobby.addThisProject)",
+        "when": "lobby.listState == ready && workspaceFolderCount != 0"
+      },
+      {
+        "view": "lobby.list",
+        "contents": "[Find a project](command:lobby.addProject)",
+        "when": "lobby.listState == ready"
+      },
+      {
+        "view": "lobby.list",
+        "contents": "Lobby cannot read your list, so it left the file alone. Fix the file, or delete it to start over.\n[Open the list file](command:lobby.openTheListFile)",
+        "when": "lobby.listState == unreadable"
       }
     ],
     "commands": [
@@ -64,8 +83,78 @@
         "command": "lobby.focusTheList",
         "title": "Focus the list",
         "category": "Lobby"
+      },
+      {
+        "command": "lobby.addProject",
+        "title": "Add project",
+        "category": "Lobby",
+        "icon": "$(add)"
+      },
+      {
+        "command": "lobby.addThisProject",
+        "title": "Add this project",
+        "category": "Lobby",
+        "enablement": "workspaceFolderCount != 0"
+      },
+      {
+        "command": "lobby.takeItOffTheList",
+        "title": "Take it off the list",
+        "category": "Lobby",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "lobby.findTheFolder",
+        "title": "Find the folder",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.undo",
+        "title": "Undo",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.openTheListFile",
+        "title": "Open the list file",
+        "category": "Lobby"
       }
     ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "lobby.addProject",
+          "when": "view == lobby.list",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "lobby.takeItOffTheList",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "inline"
+        },
+        {
+          "command": "lobby.findTheFolder",
+          "when": "view == lobby.list && viewItem == projectGone",
+          "group": "1_open"
+        },
+        {
+          "command": "lobby.takeItOffTheList",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "9_remove"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Lobby",
+      "properties": {
+        "lobby.searchFolder": {
+          "type": "string",
+          "default": "~/repos",
+          "scope": "machine",
+          "markdownDescription": "The folder Lobby searches for projects when you add one, three levels down. `~` is your home folder. When it does not exist, adding opens the folder picker."
+        }
+      }
+    },
     "keybindings": [
       {
         "command": "lobby.focusTheList",

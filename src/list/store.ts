@@ -26,6 +26,9 @@ import {
 const LIST_FILE = 'list.json'
 const LOCK_FILE = 'list.lock'
 
+export const NEWER_LIST =
+  'A newer Lobby saved this list. Update Lobby to change it.'
+
 /** Why the list could not be read or saved, with words for the person. */
 export class ListError extends Error {
   constructor(
@@ -222,10 +225,7 @@ export function createStore(
       whileLocked(async () => {
         const { list, isNewer } = await read()
         if (isNewer) {
-          throw new ListError(
-            'newer',
-            'A newer Lobby saved this list. Update Lobby to change it.',
-          )
+          throw new ListError('newer', NEWER_LIST)
         }
         const answer = rule(list)
         const changed = answer.list !== list

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import tasks from '../../.vscode/tasks.json'
+import { createStore, listFolder } from '../../src/list/store'
 import { buildSituation, readSituation, SITUATION_NAMES } from './situation'
 
 describe('situation', () => {
@@ -30,10 +31,39 @@ describe('situation', () => {
     expect(picker?.options).toEqual(SITUATION_NAMES)
   })
 
-  it('builds a made-up project and gives back the one to open', async () => {
-    const project = await buildSituation(readSituation('empty'), home)
+  it('opens a project that is there', async () => {
+    const { project } = await buildSituation('not-listed', home)
 
-    expect(project).toBe(path.join(home, 'alpha'))
-    expect(await readdir(home)).toEqual(['alpha'])
+    expect(project).toBe(path.join(home, 'repos/tools/echo'))
+    expect(await readdir(project)).toEqual(['.git'])
+  })
+
+  it('leaves the real list alone', async () => {
+    const { env } = await buildSituation('projects', home)
+
+    const folder = listFolder(
+      { XDG_CONFIG_HOME: '/home/sam/.config', ...env },
+      '/home/sam',
+    )
+    const { list } = await createStore(folder).read()
+
+    expect(folder).toBe(path.join(home, 'lobby'))
+    expect(list.projects).toEqual([
+      { path: path.join(home, 'repos/alpha') },
+      { path: path.join(home, 'repos/bravo') },
+      { path: path.join(home, 'repos/charlie') },
+    ])
+  })
+
+  it('leaves out the folder of a missing project', async () => {
+    await buildSituation('folder-missing', home)
+
+    expect(await readdir(path.join(home, 'repos'))).not.toContain('bravo')
+  })
+
+  it('writes no list for a first run', async () => {
+    const { env } = await buildSituation('first-run', home)
+
+    expect(await readdir(env.LOBBY_HOME)).toEqual([])
   })
 })

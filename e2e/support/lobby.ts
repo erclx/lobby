@@ -18,3 +18,25 @@ export async function goToLobby(window: Page): Promise<void> {
     await expect(focused).toBeAttached({ timeout: 1_000 })
   }).toPass({ timeout: 15_000 })
 }
+
+/** One project's row, by the name of its folder. */
+export function projectRow(window: Page, name: string): Locator {
+  return lobbySection(window).getByRole('treeitem', {
+    name: new RegExp(`^${name},`),
+  })
+}
+
+/** The names on the list from top to bottom, whatever else each row says. */
+export function projectNames(window: Page): Locator {
+  return lobbySection(window).getByRole('treeitem').locator('.label-name')
+}
+
+/** The message at the bottom right holding this text. */
+export function message(window: Page, text: string): Locator {
+  return window.locator('.notification-toast').filter({ hasText: text })
+}
+
+/** The box at the top that commands open. */
+export function inputBox(window: Page): Locator {
+  return window.locator('.quick-input-widget')
+}
