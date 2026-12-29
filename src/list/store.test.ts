@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process'
+import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import {
   chmod,
   mkdir,
@@ -46,6 +47,19 @@ async function closeFolder(folder: string): Promise<void> {
   } else {
     await chmod(folder, 0o500)
   }
+}
+
+/** Opens a file for 3 seconds in a way that lets nobody remove it. */
+function holdOpen(file: string): ChildProcess {
+  const marker = `${file}.open`
+  const holder = spawn('powershell', [
+    '-NoProfile',
+    '-Command',
+    `$held = [IO.File]::Open('${file}', 'Open', 'Read', 'ReadWrite'); New-Item '${marker}'; Start-Sleep 3; Remove-Item '${marker}'`,
+  ])
+  // A rule cannot wait, and the lock is there only while one runs
+  while (!existsSync(marker)) continue
+  return holder
 }
 
 /** Reads the list again and again, and returns how long it was each time. */
@@ -290,6 +304,38 @@ describe('the list file', () => {
       await pause(300)
       await holder.close()
       expect(await saving).toMatchObject({ changed: true })
+    },
+  )
+
+  describe.runIf(process.platform === 'win32')(
+    'with its lock held open',
+    () => {
+      it('is saved, and can be saved again after', async () => {
+        const store = createStore(folder)
+        let holder: ChildProcess | undefined
+
+        const { changed } = await store.change((list) => {
+          holder = holdOpen(path.join(folder, 'list.lock'))
+          return addAlpha(list)
+        })
+
+        expect(changed).toBe(true)
+        expect(holder?.exitCode).toBeNull()
+        expect((await store.change(addAlpha)).changed).toBe(false)
+      }, 30_000)
+
+      it('can be taken over from a crashed program once it is free', async () => {
+        await run(process.execPath, [saver, folder, 'gone', 'crash'])
+        const store = createStore(folder)
+        holdOpen(path.join(folder, 'list.lock'))
+
+        await expect(store.change(addAlpha)).rejects.toMatchObject({
+          code: 'unwritable',
+        })
+
+        await vi.waitFor(() => store.change(addAlpha), 15_000)
+        expect((await store.read()).list.projects).toHaveLength(1)
+      }, 30_000)
     },
   )
 

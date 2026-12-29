@@ -40,6 +40,9 @@ const HELD_MS = 1_000
 /** How long to try without a pause, which on Windows takes 15 ms or more. */
 const EAGER_MS = 100
 
+/** How often to try to remove a lock that somebody else keeps open. */
+const RELEASE_MS = 250
+
 /** Looks before a list counts as missing, since Windows can hide a new one. */
 const LOOKS = IS_WINDOWS ? 5 : 1
 
@@ -141,12 +144,43 @@ async function readDeadLock(lock: string): Promise<string | undefined> {
   }
 }
 
+/** Removes a lock this program took, until it is gone or somebody else's. */
+async function keepReleasing(lock: string, own: string): Promise<void> {
+  for (;;) {
+    // A program that ends leaves a dead lock, so this need not keep it running
+    await pause(RELEASE_MS, undefined, { ref: false })
+    try {
+      if ((await readFile(lock, 'utf8')) === own) await rm(lock)
+      return
+    } catch (error) {
+      if (!isHeld(error)) return
+    }
+  }
+}
+
+/**
+ * Gives back a lock this program took. One that somebody else keeps open goes
+ * later, since the save is done and a lock left behind would stop the next.
+ */
+async function release(lock: string, own: string): Promise<void> {
+  try {
+    await patiently(() => rm(lock, { force: true }))
+  } catch (error) {
+    if (!isHeld(error)) throw error
+    void keepReleasing(lock, own)
+  }
+}
+
 /**
  * Takes the lock, or says it is held. Only the holder of `<lock>.next` may
  * replace a dead lock, and it looks again first, so a slow program never
  * removes the lock a faster one just took.
  */
-async function tryLock(lock: string, claim: string): Promise<boolean> {
+async function tryLock(
+  lock: string,
+  claim: string,
+  own: string,
+): Promise<boolean> {
   try {
     await link(claim, lock)
     return true
@@ -158,12 +192,17 @@ async function tryLock(lock: string, claim: string): Promise<boolean> {
   const dead = await readDeadLock(lock)
   if (dead === undefined) return false
   const next = `${lock}.next`
-  if (!(await tryLock(next, claim))) return false
+  if (!(await tryLock(next, claim, own))) return false
   if ((await readDeadLock(lock)) === dead) {
-    await patiently(() => rename(next, lock))
-    return true
+    try {
+      await patiently(() => rename(next, lock))
+      return true
+    } catch (error) {
+      await release(next, own)
+      throw error
+    }
   }
-  await patiently(() => rm(next))
+  await release(next, own)
   return false
 }
 
@@ -207,9 +246,9 @@ export function createStore(
     throw new ListError('unreadable', `Lobby cannot read ${file}.`)
   }
 
-  async function waitForLock(claim: string): Promise<void> {
+  async function waitForLock(claim: string, own: string): Promise<void> {
     const end = performance.now() + patience
-    while (!(await tryLock(lock, claim))) {
+    while (!(await tryLock(lock, claim, own))) {
       if (performance.now() > end) {
         throw new ListError(
           'busy',
@@ -223,11 +262,12 @@ export function createStore(
   async function whileLocked<T>(work: () => Promise<T>): Promise<T> {
     const id = randomUUID()
     const claim = `${lock}.${id}`
+    const own = `${process.pid} ${id}`
     try {
       await mkdir(folder, { recursive: true })
-      await writeFile(claim, `${process.pid} ${id}`)
+      await writeFile(claim, own)
       try {
-        await waitForLock(claim)
+        await waitForLock(claim, own)
       } finally {
         // One left behind does no harm, and failing here would keep the lock
         await patiently(() => rm(claim, { force: true })).catch(() => {})
@@ -235,7 +275,7 @@ export function createStore(
       try {
         return await work()
       } finally {
-        await patiently(() => rm(lock, { force: true }))
+        await release(lock, own)
       }
     } catch (error) {
       if (codeOf(error) === undefined || error instanceof ListError) throw error
