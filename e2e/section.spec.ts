@@ -20,3 +20,14 @@ for (const theme of THEME_NAMES) {
     })
   })
 }
+
+test.describe('in an untrusted folder', () => {
+  test.use({ trusted: false })
+
+  test('the Lobby section is there', async ({ window }, testInfo) => {
+    await expect(window.getByText('Restricted Mode is intended')).toBeVisible()
+
+    await expect(lobbySection(window)).toBeVisible()
+    await window.screenshot({ path: testInfo.outputPath('untrusted.png') })
+  })
+})

@@ -26,6 +26,8 @@ interface WindowFixtures {
   theme: Theme
   /** What the list shows, by the name of its situation. */
   situation: Situation
+  /** Whether VS Code trusts the project. Off, it opens in Restricted Mode. */
+  trusted: boolean
   window: Page
 }
 
@@ -40,7 +42,8 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
   ],
   theme: ['dark', { option: true }],
   situation: ['empty', { option: true }],
-  window: async ({ theme, situation, vscode }, use, testInfo) => {
+  trusted: [true, { option: true }],
+  window: async ({ theme, situation, trusted, vscode }, use, testInfo) => {
     const home = await mkdtemp(path.join(tmpdir(), 'lobby-'))
     const user = path.join(home, 'user')
     const extensions = path.join(home, 'extensions')
@@ -52,7 +55,9 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
       path.join(user, 'User', 'settings.json'),
       JSON.stringify({
         ...QUIET_SETTINGS,
-        'security.workspace.trust.enabled': false,
+        'security.workspace.trust.enabled': !trusted,
+        // Asked, VS Code covers the window until somebody answers
+        'security.workspace.trust.startupPrompt': 'never',
         'update.mode': 'none',
         'window.menuStyle': 'custom',
         'workbench.colorTheme': THEMES[theme],

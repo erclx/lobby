@@ -28,6 +28,11 @@
   "extensionKind": [
     "workspace"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
   "main": "./dist/extension.cjs",
   "bin": {
     "lobby": "dist/lobby.cjs"
