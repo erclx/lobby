@@ -18,6 +18,8 @@ export interface OpenWindow {
   folders: readonly string[]
   /** What VS Code has to open to get back to this window and no new one. */
   address: string
+  /** What VS Code puts in its title. An older Lobby leaves it out. */
+  name?: string
 }
 
 export interface Roster {
@@ -25,13 +27,17 @@ export interface Roster {
   readonly ready: Promise<void>
   /** The window holding a project, given the folder its links lead to. */
   windowOf(real: string): OpenWindow | undefined
+  /** Every other window that answered. */
+  windows(): readonly OpenWindow[]
   /** Asks every window again. */
   look(): Promise<void>
   /** Calls back after what is open changed. Returns how to stop. */
   watch(heard: () => void): () => void
 }
 
-interface Known extends OpenWindow {
+interface Known {
+  open: OpenWindow
+  /** Its folders, each where its links lead. */
   reals: readonly string[]
 }
 
@@ -43,7 +49,8 @@ function isOpenWindow(value: unknown): value is OpenWindow {
     Array.isArray(value.folders) &&
     value.folders.every((folder) => typeof folder === 'string') &&
     'address' in value &&
-    typeof value.address === 'string'
+    typeof value.address === 'string' &&
+    (!('name' in value) || typeof value.name === 'string')
   )
 }
 
@@ -98,12 +105,17 @@ export function createRoster(
       return
     }
     if (!isOpenWindow(reply.answer)) return forget(name)
-    const { folders, address } = reply.answer
+    const { folders, address, name: title } = reply.answer
     const reals = folders.map(realFolder)
     const before = windows.get(name)
-    windows.set(name, { folders, address, reals })
+    const open = {
+      folders,
+      address,
+      ...(title !== undefined && { name: title }),
+    }
+    windows.set(name, { open, reals })
     if (
-      before?.address !== address ||
+      before?.open.address !== address ||
       before.reals.join('\0') !== reals.join('\0')
     ) {
       tell()
@@ -130,8 +142,10 @@ export function createRoster(
       )
       const found =
         holding.find(({ reals }) => reals.length === 1) ?? holding[0]
-      return found && { folders: found.folders, address: found.address }
+      return found?.open
     },
+
+    windows: () => [...windows.values()].map(({ open }) => open),
 
     watch(heard) {
       tell = heard

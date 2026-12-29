@@ -52,6 +52,7 @@ export function thisWindow(): OpenWindow {
   return {
     folders: folders.map(({ uri }) => uri.fsPath),
     address: address?.toString() ?? '',
+    ...(vscode.workspace.name && { name: vscode.workspace.name }),
   }
 }
 
