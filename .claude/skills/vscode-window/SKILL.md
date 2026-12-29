@@ -26,7 +26,8 @@ Give the person the proof along with the result.
 
 - Show one picture in dark and one in light, and the clip when something moves or takes a key
 - Name what the run did not cover, such as macOS, or two windows switching on Windows
-- Leave the committed pictures to `canon:pr-evidence`, which compares old and new on the pull request
+- Leave the committed pictures to `canon:pr-evidence`, which compares old and new on the pull request and posts a short film of the localhost page
+- Keep the clip for what that film cannot show, such as going back to an open window
 
 ## Rules
 

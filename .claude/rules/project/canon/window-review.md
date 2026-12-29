@@ -1,5 +1,5 @@
 ---
-description: Prove and review a visible change in a real VS Code window, in place of canon's browser review and reel
+description: Prove and review a visible change with window tests, a checklist, a UI reviewer, and a film
 ---
 
 # Window review standards
@@ -7,11 +7,26 @@ description: Prove and review a visible change in a real VS Code window, in plac
 ## Proving a change
 
 - Prove a change that shows on screen with the `vscode-window` skill, and commit the pictures `bun run screenshot` moves.
-- Run no `canon:ui-checklist`, `canon:review-ui`, or reel, since they open a browser and a posted checklist would hold the pull request. Revisit when canon can drive an app outside a browser.
+- Run `canon:ui-checklist` and film a reel through `canon:pr-evidence` for it, with `bun run dev <situation>` running.
+- Name the situation each checklist group opens on, and serve one page for each.
+- Keep boxes to what localhost shows. Put the rest, such as going back to an open window, in the Testing part with the window test that proves it.
 
-## Reviewing one
+## Filming it
 
-- As the reviewer, run `bun run test:window` at the pull request's head yourself, and open every changed picture under `e2e/evidence/`.
-- When the change shows on screen, run `bun run dev` at that head and click through it with `canon browser`.
-- Say in the review what you saw in the window and on the page, and what the run did not cover, such as macOS.
-- When `src/` changed and no picture moved, run `bun run screenshot` to confirm it, then waive each path canon lists as uncaptured with that reason.
+- Film from a fresh server, since the list keeps earlier changes.
+- Wait about 9 seconds before the first step, and keep `"push": false`.
+- Film on your own machine and never in CI, since Microsoft's license allows no hosting.
+- Show made-up projects alone in any film, picture, or page.
+
+## Driving the page
+
+- As the UI reviewer, run `canon:review-ui` on localhost each time. A film settles no box.
+- Drive a page once, top to bottom. The builder restarts it before each pass, and pushes nothing during one.
+- Count what VS Code draws as a reading and never a finding, such as its `html` tag, a section's header, and the size of the `+`.
+
+## Reviewing the code
+
+- As the code reviewer, run `bun run test:window` at the head yourself, and open every changed picture under `e2e/evidence/`.
+- Say in the review what you saw, and what the run did not cover, such as macOS.
+- When `src/` changed and no picture moved, run `bun run screenshot` to confirm it, then waive each uncaptured path with that reason.
+- For a change nobody can film, write a `Waived reel` line with the reason, or canon holds the pull request as `reel-unsettled`.
