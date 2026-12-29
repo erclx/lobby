@@ -27,6 +27,6 @@ Holds the parts of the command. It packages Lobby, starts Microsoft's server on 
 
 - Whoever reaches the server can run commands as you, and any program on the machine can open the page. Leave it off on a machine other people log in to.
 - Each person accepts Microsoft's license once, with `bun run dev --accept-license`. Its terms allow one user and no hosting, so neither CI nor a script accepts it.
-- A browser cannot go back to a project that is already open or line up windows. It opens a second tab instead.
+- A browser cannot go back to a project that is already open or line up windows. It opens a second tab instead, so use `bun run try` for those.
 - VS Code keeps some settings in the browser, so its Welcome page can show on the first visit
 - Two worktrees share one cookie on `localhost`, so reloading the older tab can be refused. Open its link again.

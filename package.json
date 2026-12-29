@@ -164,6 +164,7 @@
   },
   "scripts": {
     "dev": "bun scripts/dev.ts",
+    "try": "bun scripts/try.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --max-warnings 0",
     "lint:fix": "oxlint --fix --max-warnings 0",

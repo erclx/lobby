@@ -26,6 +26,14 @@
       "problemMatcher": []
     },
     {
+      "label": "Lobby: open on desktop",
+      "detail": "Open Lobby with made-up projects in a separate VS Code. Ctrl-C ends it.",
+      "type": "shell",
+      "command": "bun run try ${input:situation}",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
       "label": "Board: up",
       "detail": "Serve the design board from .canon/board and open it",
       "type": "shell",

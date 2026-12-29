@@ -28,6 +28,7 @@ Installing turns on the git hooks. `bun run check` runs the type check, the lint
 
 - `bun run test:run` runs the unit tests, which need no VS Code
 - `bun run dev` opens Lobby in a VS Code in your browser, with made-up projects, so you can click around. Microsoft's license for it needs your yes once, with `bun run dev --accept-license`.
+- `bun run try` opens Lobby in a separate VS Code on your desktop, with the same made-up projects. Your own VS Code stays as it is. On Windows, run it in WSL.
 - `bun run test:window` packages the extension, installs it in a VS Code of its own, and drives that window. It leaves pictures and a clip in `test-results/`.
 - `bun run screenshot` retakes the pictures in `e2e/evidence/`. Run it when a change shows on screen, and commit what it moves.
 
