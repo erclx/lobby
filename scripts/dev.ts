@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import type { Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -108,6 +108,9 @@ async function main(): Promise<void> {
       path.join(machine, 'settings.json'),
       JSON.stringify(QUIET_SETTINGS),
     ),
+    cp('scripts/dev/close-panel', path.join(extensions, 'close-panel'), {
+      recursive: true,
+    }),
   ])
 
   const command = [

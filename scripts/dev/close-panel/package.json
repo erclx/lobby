@@ -1,0 +1,14 @@
+{
+  "name": "close-panel",
+  "publisher": "lobby-dev",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js"
+}
