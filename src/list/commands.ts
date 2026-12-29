@@ -271,8 +271,9 @@ export function registerCommands(
         await view.refresh()
         return
       }
-      // Only a row has the keyboard on the list, and a box gives it back itself
-      if (row && 'kind' in row) await switcher.leaveTheList()
+      // A box gives the keyboard back to where it was, which can be the list
+      const isFromRow = row !== undefined && 'kind' in row
+      if (isFromRow || switcher.isOnTheList) await switcher.leaveTheList()
       await switcher.go(folder)
     },
     async changeTheIcon(row) {

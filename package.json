@@ -193,6 +193,14 @@
         "args": {
           "from": "terminal"
         }
+      },
+      {
+        "command": "lobby.focusTheList",
+        "key": "alt+l",
+        "when": "focusedView == lobby.list",
+        "args": {
+          "from": "list"
+        }
       }
     ],
     "configurationDefaults": {

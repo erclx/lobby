@@ -12,6 +12,9 @@ const DOUBLE_CLICK_MS = 500
 
 const TRY_AGAIN = 'Try again'
 
+/** Where the keyboard was when it came to the list. */
+export type Origin = 'editor' | 'terminal'
+
 export type ProjectState = 'here' | 'opening' | 'open' | 'closed'
 
 export interface Switcher extends vscode.Disposable {
@@ -21,8 +24,10 @@ export interface Switcher extends vscode.Disposable {
   readonly ready: Promise<void>
   /** Where a project stands, given the folder its links lead to. */
   stateOf(real: string): ProjectState
-  /** Remembers whether the keyboard comes from a terminal, for one way back. */
-  enterTheList(isFromTerminal: boolean): void
+  /** Whether the keyboard came to the list and nothing says it left. */
+  readonly isOnTheList: boolean
+  /** Remembers where the keyboard comes from, for one way back. */
+  enterTheList(origin: Origin): void
   /** Puts the keyboard back where it came from, and leaves no row selected. */
   leaveTheList(): Promise<void>
   /** Brings a project's window to the front, or opens one. */
@@ -34,7 +39,7 @@ export interface Switcher extends vscode.Disposable {
 interface Opening {
   uri: vscode.Uri
   /** Settles once VS Code has made the window. */
-  asked: Thenable<unknown>
+  asked: Promise<void>
   timer: NodeJS.Timeout
 }
 
@@ -54,7 +59,7 @@ export function createSwitcher(roster: Roster): Switcher {
   const opening = new Map<string, Opening>()
   const changed = new vscode.EventEmitter<void>()
   let here = thisWindow().folders.map(realFolder)
-  let isFromTerminal = false
+  let origin: Origin | undefined
   let last = { real: '', at: -Infinity }
 
   function drop(real: string): boolean {
@@ -90,26 +95,33 @@ export function createSwitcher(roster: Roster): Switcher {
     })
   }
 
+  /** Goes to a project's window by its own address, or opens this one. */
+  async function reach(real: string, uri: vscode.Uri): Promise<void> {
+    const window = roster.windowOf(real)
+    await openWindow(window ? vscode.Uri.parse(window.address, true) : uri)
+  }
+
+  /** Asks every window once more first, since one can have been too busy. */
+  async function lookAndReach(real: string, uri: vscode.Uri): Promise<void> {
+    await roster.look()
+    await reach(real, uri)
+  }
+
   async function go(folder: string): Promise<void> {
     const real = realFolder(folder)
     const now = performance.now()
     if (last.real === real && now - last.at < DOUBLE_CLICK_MS) return
     last = { real, at: now }
     if (here.includes(real)) return
-    const window = roster.windowOf(real)
-    if (window) {
-      await openWindow(vscode.Uri.parse(window.address, true))
-      return
-    }
+    const uri = vscode.Uri.file(folder)
+    if (roster.windowOf(real)) return reach(real, uri)
     const waiting = opening.get(real)
     if (waiting) {
       // VS Code has to know the first window before it can go back to it
       await waiting.asked
-      await openWindow(waiting.uri)
-      return
+      return reach(real, waiting.uri)
     }
-    const uri = vscode.Uri.file(folder)
-    const asked = openWindow(uri)
+    const asked = lookAndReach(real, uri)
     const timer = setTimeout(() => void giveUp(folder, real), PATIENCE_MS)
     opening.set(real, { uri, asked, timer })
     changed.fire()
@@ -123,8 +135,10 @@ export function createSwitcher(roster: Roster): Switcher {
       here = thisWindow().folders.map(realFolder)
     }),
     // Somebody who went on to a file wants to come back to it
-    vscode.window.onDidChangeTextEditorSelection(() => {
-      isFromTerminal = false
+    vscode.window.onDidChangeTextEditorSelection(({ kind }) => {
+      // Output that scrolls moves a selection too, with nobody there
+      const { Keyboard, Mouse } = vscode.TextEditorSelectionChangeKind
+      if (kind === Keyboard || kind === Mouse) origin = undefined
     }),
   )
 
@@ -138,14 +152,18 @@ export function createSwitcher(roster: Roster): Switcher {
       return roster.windowOf(real) ? 'open' : 'closed'
     },
 
-    enterTheList(fromTerminal) {
-      isFromTerminal = fromTerminal
+    get isOnTheList() {
+      return origin !== undefined
+    },
+
+    enterTheList(from) {
+      origin = from
     },
 
     async leaveTheList() {
       const hasTerminal = vscode.window.terminals.length > 0
-      const goesToTerminal = isFromTerminal && hasTerminal
-      isFromTerminal = false
+      const goesToTerminal = origin === 'terminal' && hasTerminal
+      origin = undefined
       // A selected row would join the next Ctrl+click
       await vscode.commands.executeCommand('list.clear')
       if (goesToTerminal) {

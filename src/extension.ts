@@ -10,7 +10,7 @@ import { createSwitcher, thisWindow } from './windows/go'
 import { answerFolders, createRoster } from './windows/roster'
 import { listenAsWindow, windowsFolder } from './windows/socket'
 
-/** What the second Alt+L passes, which works in a terminal. */
+/** What Alt+L passes, by where the keyboard is when it is pressed. */
 interface FocusArgs {
   from?: string
 }
@@ -42,7 +42,12 @@ export async function activate(
     vscode.commands.registerCommand(
       'lobby.focusTheList',
       (args?: FocusArgs) => {
-        switcher.enterTheList(args?.from === 'terminal')
+        // Pressed again on the list, it still knows the first place
+        if (args?.from !== 'list' || !switcher.isOnTheList) {
+          switcher.enterTheList(
+            args?.from === 'terminal' ? 'terminal' : 'editor',
+          )
+        }
         return view.focus()
       },
     ),

@@ -1,8 +1,11 @@
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import type { Locator, Page } from '@playwright/test'
 
+import { answerFolders } from '../src/windows/roster'
+import { listenAsWindow, windowsFolder } from '../src/windows/socket'
 import {
   goToRow,
   inputBox,
@@ -27,6 +30,16 @@ function keyboardInTerminal(window: Page): Locator {
 async function openTerminal(window: Page): Promise<void> {
   await window.keyboard.press('Control+Backquote')
   await expect(keyboardInTerminal(window)).toBeAttached({ timeout: 20_000 })
+}
+
+/** Runs the command from the Command Palette and picks a project in its box. */
+async function pickFromPalette(window: Page, name: string): Promise<void> {
+  await window.keyboard.press('F1')
+  await window.keyboard.type('Lobby: Go to the project')
+  await window.keyboard.press('Enter')
+  await expect(inputBox(window).getByText(name)).toBeVisible()
+  await window.keyboard.type(name)
+  await window.keyboard.press('Enter')
 }
 
 async function expectInFront(desktop: Desktop, name: string): Promise<void> {
@@ -137,6 +150,29 @@ test('a click goes back to a window with a workspace file', async ({
   expect(desktop.app.windows()).toHaveLength(2)
 })
 
+test('a click asks once more before it opens a project that reads closed', async ({
+  window,
+  desktop,
+  home,
+}) => {
+  const link = path.join(home, 'link')
+  await symlink(path.join(home, 'repos/bravo'), link)
+  let folders: string[] = []
+  const stop = await listenAsWindow(
+    windowsFolder(path.join(home, 'lobby')),
+    answerFolders(() => ({ folders, address: pathToFileURL(link).href })),
+    1,
+  )
+  await goToRow(window)
+  await expect(projectRow(window, 'bravo')).toContainText('closed')
+  folders = [link]
+
+  await projectRow(window, 'bravo').click()
+
+  await expectInFront(desktop, 'link')
+  stop()
+})
+
 test('Enter opens a closed project, with a spinner in its row until then', async ({
   window,
   desktop,
@@ -225,14 +261,9 @@ test('a right-click menu stays open while another window opens', async ({
 })
 
 test('the command asks which project to go to', async ({ window, desktop }) => {
-  await goToRow(window)
-  await window.keyboard.press('F1')
-  await window.keyboard.type('Lobby: Go to the project')
-  await window.keyboard.press('Enter')
-  await expect(inputBox(window).getByText('bravo')).toBeVisible()
+  await expect(lobbySection(window)).toBeVisible({ timeout: 20_000 })
 
-  await window.keyboard.type('bravo')
-  await window.keyboard.press('Enter')
+  await pickFromPalette(window, 'bravo')
 
   await expectInFront(desktop, 'bravo')
 })
@@ -269,6 +300,33 @@ test.describe('the keyboard', () => {
       await window.keyboard.type('still here')
       await expect(window.locator('.view-lines')).toContainText('still here')
       expect(desktop.app.windows()).toHaveLength(1)
+    })
+
+    test('the keyboard leaves the list when the box was opened from it', async ({
+      window,
+      desktop,
+    }) => {
+      await goToRow(window)
+      await pickFromPalette(window, 'bravo')
+      await expectInFront(desktop, 'bravo')
+
+      await expect(keyboardInEditor(window)).toBeAttached()
+    })
+
+    test('the keyboard goes back to the terminal after a second Alt+L', async ({
+      window,
+    }) => {
+      await expect(lobbySection(window)).toBeVisible({ timeout: 20_000 })
+      await openTerminal(window)
+      await goToRow(window)
+      await window.keyboard.press('ArrowDown')
+      await expect(keyboardRow(window)).toContainText('bravo')
+
+      await window.keyboard.press('Alt+L')
+      await expect(keyboardRow(window)).toContainText('alpha')
+      await window.keyboard.press('Enter')
+
+      await expect(keyboardInTerminal(window)).toBeAttached()
     })
 
     test('the keyboard goes back to the terminal it came from, from a terminal once', async ({
