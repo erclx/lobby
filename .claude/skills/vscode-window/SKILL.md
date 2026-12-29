@@ -24,9 +24,9 @@ A change that reads right in the code can still act wrong in VS Code, such as a 
 
 Give the person the proof along with the result.
 
-- Show one picture in dark and one in light, and the clip when something moves or takes a key
+- Show one picture in dark and one in light, and the clip only for what the localhost film cannot show, such as going back to an open window
 - Name what the run did not cover, such as macOS, or two windows switching on Windows
-- Leave the committed pictures to `canon:pr-evidence`, which compares old and new on the pull request
+- Leave the committed pictures to `canon:pr-evidence`, which compares old and new on the pull request and posts a short film of the localhost page
 
 ## Rules
 

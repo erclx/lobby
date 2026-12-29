@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -59,6 +60,22 @@ describe('situation', () => {
     await buildSituation('folder-missing', home)
 
     expect(await readdir(path.join(home, 'repos'))).not.toContain('bravo')
+  })
+
+  it.each([
+    ['a terminal on Linux', '-i', '$ exit'],
+    ['a terminal on macOS', '-il', '$ logout'],
+  ])('names nobody in %s, and keeps no history', async (_, flags, prompt) => {
+    const { env } = await buildSituation('empty', home)
+
+    const { stderr } = spawnSync(env.SHELL, [flags], {
+      env: { ...process.env, ...env },
+      input: 'true\n',
+      encoding: 'utf8',
+    })
+
+    expect(stderr.trimEnd().split('\n').at(-1)).toBe(prompt)
+    expect(await readdir(home)).not.toContain('.bash_history')
   })
 
   it('writes no list for a first run', async () => {

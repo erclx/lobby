@@ -46,6 +46,15 @@ describe('opening page', () => {
     },
   )
 
+  it('asks VS Code for no Welcome page', async () => {
+    const { body } = await ask('localhost:8420')
+
+    const url = /url=([^"]+)"/.exec(body)?.[1]?.replaceAll('&amp;', '&') ?? ''
+    expect(new URL(url).searchParams.get('payload')).toBe(
+      '[["skipWelcome","true"]]',
+    )
+  })
+
   it.each([
     ['another website', 'evil.example:8420'],
     ['a website starting like localhost', 'localhost.evil.example'],

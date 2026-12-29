@@ -7,6 +7,9 @@ interface Target {
   key: string
 }
 
+/** VS Code's page reads this from its address, and its server has no option for it. */
+const NO_WELCOME = encodeURIComponent('[["skipWelcome","true"]]')
+
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)(:\d+)?$/i
 
 /**
@@ -29,7 +32,7 @@ export function createOpener({ port, key }: Target): Server {
         'Content-Security-Policy': "frame-ancestors 'none'",
       })
       .end(
-        `<!doctype html><title>Lobby</title><meta http-equiv="refresh" content="0;url=http://${name}:${port}/?tkn=${key}"><p>Opening Lobby.</p>`,
+        `<!doctype html><title>Lobby</title><meta http-equiv="refresh" content="0;url=http://${name}:${port}/?tkn=${key}&amp;payload=${NO_WELCOME}"><p>Opening Lobby.</p>`,
       )
   })
 }

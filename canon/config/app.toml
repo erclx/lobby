@@ -72,8 +72,8 @@ exclude = ["src/cli/**"]
 # reel-inputs = ["bun.lock"]
 
 # Screen sizes the app supports. Without this table, all three.
-# [device-classes]
-# default = ["phone", "tablet", "desktop"]
+[device-classes]
+default = ["desktop"]
 
 # Why, required whenever default is set.
-# why = "Every surface is responsive"
+why = "VS Code runs in a desktop window"

@@ -9,13 +9,13 @@ description: What bun run dev serves, who can reach it, the license it runs unde
 
 Owns `bun run dev`, which opens Lobby in VS Code's browser build with made-up projects, so a person or a session can click around in a change before it merges. It has a made-up home folder too, so the list and the projects on the page are never yours. The window tests cover what a script can prove, and nothing here replaces them.
 
-It takes the name of a situation, such as `bun run dev empty`, and shares the situations and the pinned VS Code version with the window tests. The first run downloads the browser build, about 230 MB, into `~/.cache/vscode-test`.
+It takes the name of a situation, such as `bun run dev empty`, and shares the situations and the pinned VS Code version with the window tests. The first run downloads the browser build, about 230 MB, into `~/.cache/vscode-test`. A terminal on the page has a plain prompt, since bash's own would film your name.
 
 ## Layout
 
 ### `scripts/dev/`
 
-Holds the parts of the command. It packages Lobby, starts Microsoft's server on `127.0.0.1` with a random key, and serves a small opening page that forwards to it.
+Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. A film needs a fresh server and 9 seconds to load, since a slow page draws an empty panel until the helper in `close-panel/` closes it.
 
 - The opening page starts at port 8420 and takes the next free one, so each worktree can serve its own
 - A link points at the opening page, which holds the key, so the key never reaches a pull request
@@ -28,5 +28,5 @@ Holds the parts of the command. It packages Lobby, starts Microsoft's server on 
 - Whoever reaches the server can run commands as you, and any program on the machine can open the page. Leave it off on a machine other people log in to.
 - Each person accepts Microsoft's license once, with `bun run dev --accept-license`. Its terms allow one user and no hosting, so neither CI nor a script accepts it.
 - A browser cannot go back to a project that is already open or line up windows. It opens a second tab instead, so use `bun run try` for those.
-- VS Code keeps some settings in the browser, so its Welcome page can show on the first visit
+- The page trusts every folder, so Restricted Mode shows in a window test alone
 - Two worktrees share one cookie on `localhost`, so reloading the older tab can be refused. Open its link again.

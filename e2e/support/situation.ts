@@ -42,12 +42,23 @@ export type Situation = keyof typeof SITUATIONS
 
 export const SITUATION_NAMES: readonly string[] = Object.keys(SITUATIONS)
 
+/**
+ * Bash's own prompt names the person and their computer, and a terminal can be
+ * filmed. A history would be written while the made-up home is being removed.
+ */
+const BASH_SETTINGS = `PS1='$ '
+unset HISTFILE
+`
+
+/** Bash reads the first on Linux, and the second in a terminal on macOS. */
+const BASH_FILES = ['.bashrc', '.bash_profile']
+
 /** What a VS Code needs to show a situation. */
 export interface Stage {
   /** The folder it opens. */
   project: string
-  /** Keeps it to the made-up home, away from the person's own list. */
-  env: { HOME: string; LOBBY_HOME: string }
+  /** Keeps it to the made-up home, away from the person's own list and shell. */
+  env: { HOME: string; LOBBY_HOME: string; SHELL: string }
 }
 
 function isSituation(name: string): name is Situation {
@@ -71,6 +82,9 @@ export async function buildSituation(
   const lobby = path.join(home, 'lobby')
   await Promise.all([
     mkdir(lobby),
+    ...BASH_FILES.map((file) =>
+      writeFile(path.join(home, file), BASH_SETTINGS),
+    ),
     ...folders.map((folder) =>
       mkdir(path.join(home, folder, '.git'), { recursive: true }),
     ),
@@ -84,6 +98,6 @@ export async function buildSituation(
   }
   return {
     project: path.join(home, folders[0]),
-    env: { HOME: home, LOBBY_HOME: lobby },
+    env: { HOME: home, LOBBY_HOME: lobby, SHELL: '/bin/bash' },
   }
 }
