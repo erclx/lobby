@@ -3,6 +3,7 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
@@ -11,6 +12,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
 import { build } from 'esbuild'
@@ -265,6 +267,28 @@ describe('the list file', () => {
     const { list } = await createStore(folder).read()
     expect(list.projects).toHaveLength(151)
   }, 30_000)
+
+  it.runIf(process.platform === 'win32')(
+    'waits for a program that has it open, and says so when it never ends',
+    async () => {
+      const store = createStore(folder)
+      await store.change(addAlpha)
+      const text = await readFile(file, 'utf8')
+      const addBravo = (list: ProjectList) =>
+        addProject(list, '/made-up/bravo', 'two', (project) => project)
+      const holder = await open(file)
+
+      await expect(store.change(addBravo)).rejects.toMatchObject({
+        code: 'unwritable',
+      })
+      expect(await readFile(file, 'utf8')).toBe(text)
+
+      const saving = store.change(addBravo)
+      await pause(300)
+      await holder.close()
+      expect(await saving).toMatchObject({ changed: true })
+    },
+  )
 
   it('loses nothing when several take over from a crashed program', async () => {
     await run(process.execPath, [saver, folder, 'gone', 'crash'])
