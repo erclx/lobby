@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "situation",
+      "type": "pickString",
+      "description": "What the list shows",
+      "options": ["empty"],
+      "default": "empty"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Lobby: open in browser",
+      "detail": "Serve Lobby with made-up projects and print its link. Ctrl-C stops it.",
+      "type": "shell",
+      "command": "bun run dev ${input:situation}",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Board: up",
+      "detail": "Serve the design board from .canon/board and open it",
+      "type": "shell",
+      "command": "frameboard serve --root .canon/board",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Board: down",
+      "detail": "Stop the board server Board: up started",
+      "type": "shell",
+      "command": "frameboard servers stop .canon/board",
+      "problemMatcher": []
+    },
+    {
+      "label": "Format and check",
+      "detail": "Fix formatting, then run the gate a push runs",
+      "type": "shell",
+      "command": "bun run format && bun run check:changed",
+      "problemMatcher": []
+    }
+  ]
+}

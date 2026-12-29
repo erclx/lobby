@@ -12,7 +12,8 @@ node_modules/
 !.env.example
 
 # VSCode
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 
 # Claude
 .canon/
