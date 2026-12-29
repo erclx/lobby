@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -55,15 +55,21 @@ export function installLobby(
 ): void {
   const [cli, ...args] = command
   if (!cli) throw new Error('No VS Code command to install Lobby with')
-  execFileSync(
-    cli,
-    [
-      ...args,
-      '--extensions-dir',
-      extensions,
-      '--install-extension',
-      'lobby.vsix',
-    ],
-    { env: { ...cleanEnv(), DONT_PROMPT_WSL_INSTALL: '1' }, stdio: 'pipe' },
-  )
+  const install = [
+    ...args,
+    '--extensions-dir',
+    extensions,
+    '--install-extension',
+    'lobby.vsix',
+  ]
+  const options = {
+    env: { ...cleanEnv(), DONT_PROMPT_WSL_INSTALL: '1' },
+    stdio: 'pipe',
+  } as const
+  if (process.platform === 'win32') {
+    // The command is a `.cmd` file there, which only a shell can start
+    execSync([cli, ...install].map((word) => `"${word}"`).join(' '), options)
+  } else {
+    execFileSync(cli, install, options)
+  }
 }
