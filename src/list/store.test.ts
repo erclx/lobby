@@ -35,11 +35,13 @@ const run = promisify(execFile)
 const addAlpha = (list: ProjectList) =>
   addProject(list, '/made-up/alpha', 'one', (folder) => folder)
 
-/** Lets nobody make a file in a folder, the person who runs this included. */
+/**
+ * Lets nobody make a file in a folder, the person who runs this included.
+ * `S-1-1-0` is everybody, in every language of Windows. Git Bash started by an
+ * administrator writes past it, and PowerShell does not.
+ */
 async function closeFolder(folder: string): Promise<void> {
   if (process.platform === 'win32') {
-    // Everybody, by the number Windows gives them in every language. Git Bash
-    // started by an administrator writes past this, and PowerShell does not.
     await run('icacls', [folder, '/deny', '*S-1-1-0:(WD,AD)'])
   } else {
     await chmod(folder, 0o500)
