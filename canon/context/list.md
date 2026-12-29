@@ -23,6 +23,15 @@ Holds the rules, the file, the search, and the parts VS Code draws. A rule is a 
 - Undo sits in the file with the last 20 changes, and works on the list as it is now, so what another window did since stays
 - The first run is the one that makes the file, so deleting the file brings the welcome back
 
+### `src/list/icon.ts`
+
+Holds the icons and colors Lobby offers, and turns what the file holds into what a row shows.
+
+- A project's `icon` is `{ "name": "rocket", "color": "blue" }` or `{ "dark": "<path>", "light": "<path>" }`, and the color can be left out. The words are Lobby's own, in `icon.ts`.
+- An image stays where it is, and Lobby saves its path. A missing one shows the plain icon and keeps the choice, and so does an icon this Lobby does not know.
+- VS Code draws an icon's color on a row and never in a Quick Pick, so the box of colors shows words alone
+- VS Code has no call that lists its icons, so Lobby offers 40. A window test fails when one stops drawing.
+
 ### `src/list/fixtures/`
 
 Holds a small program the tests start several times over, since only separate programs can prove the lock.
@@ -30,6 +39,6 @@ Holds a small program the tests start several times over, since only separate pr
 ## Gotchas
 
 - Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
-- Two rows can lead to one folder through a link. `realFolder` decides whether a folder is already listed, and a row's exact path decides which row to take off or put back.
+- Two rows can lead to one folder through a link. `realFolder` decides whether a folder is already listed, and a row's exact path decides which row to take off, put back, or give an icon.
 - VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
 - `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search
