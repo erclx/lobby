@@ -16,7 +16,7 @@ From the VS Code Marketplace, from Open VSX, or from a file on a GitHub release.
 
 Lobby is a section in the Explorer, the side bar page that shows your files. The first time it runs, it opens that section once and says so.
 
-- Press `Alt+L` to go to it from anywhere in VS Code
+- Press `Alt+L` to go to it from anywhere outside a terminal, where the shell takes the key
 - Drag its title to move it higher, or onto another side bar
 
 ## Add your first projects
