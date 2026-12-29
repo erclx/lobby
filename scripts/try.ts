@@ -19,6 +19,7 @@ import {
   cleanEnv,
   downloadVSCode,
   installLobby,
+  QUIET_ARGS,
   QUIET_SETTINGS,
 } from '../e2e/support/vscode'
 import { endWithParent } from './dev/parent'
@@ -139,16 +140,10 @@ async function main(): Promise<void> {
     ],
     env: { ...env, ...stage.env },
   }
-  const app = spawn(
-    launch.command,
-    [
-      ...launch.args,
-      '--skip-welcome',
-      '--skip-release-notes',
-      '--disable-updates',
-    ],
-    { env: launch.env, stdio: 'ignore' },
-  )
+  const app = spawn(launch.command, [...launch.args, ...QUIET_ARGS], {
+    env: launch.env,
+    stdio: 'ignore',
+  })
   // A Mac app runs on after its last window closes
   const end =
     process.platform === 'darwin' ? 'Quit it' : 'Close its last window'
