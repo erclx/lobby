@@ -9,7 +9,7 @@ description: What bun run try opens, how the copy keeps apart from your own VS C
 
 Owns `bun run try`, which opens Lobby in a separate VS Code on your desktop with made-up projects. It shows what a browser cannot, such as moving between two windows. It takes the name of a situation, such as `bun run try projects`, and shares the situations with `bun run dev`.
 
-Closing its last window or pressing `Ctrl+C` ends it and removes its folders. To try a pull request, run it in a worktree of that branch.
+Closing its last window or pressing `Ctrl+C` ends it and removes its folders. On macOS, quit that VS Code instead, since it stays open with no window. To try a pull request, run it in a worktree of that branch.
 
 ## Layout
 

@@ -149,9 +149,12 @@ async function main(): Promise<void> {
     ],
     { env: launch.env, stdio: 'ignore' },
   )
+  // A Mac app runs on after its last window closes
+  const end =
+    process.platform === 'darwin' ? 'Quit it' : 'Close its last window'
   console.log(`
 Lobby is opening in a VS Code of its own, showing the ${situation} situation.
-Close its last window or press Ctrl+C to end it and remove its folders.`)
+${end} or press Ctrl+C to end it and remove its folders.`)
   const [status] = await once(app, 'exit')
   if (status !== 0) throw new Error(`VS Code stopped with ${status}.`)
 }
