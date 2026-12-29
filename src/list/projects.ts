@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
+import { isPutBack, type PutBack } from '../windows/spot'
 import type { Icon } from './icon'
 
 /** One project. Fields a newer Lobby saved stay in it untouched. */
@@ -25,6 +26,8 @@ export interface ProjectList {
 export interface Answer {
   readonly list: ProjectList
   readonly says: string
+  /** Windows that still have to go back, which no change to the list can do. */
+  readonly windows?: readonly PutBack[]
 }
 
 /** Follows links, so one folder with two names counts once. */
@@ -35,6 +38,7 @@ type Change =
   | { id: string; did: 'remove'; project: Project; above: readonly string[] }
   | { id: string; did: 'find'; from: string; to: string }
   | { id: string; did: 'icon'; path: string; before?: unknown }
+  | { id: string; did: 'line-up'; windows: readonly PutBack[] }
 
 /** The newest list file this Lobby can write. */
 export const LIST_VERSION = 1
@@ -77,6 +81,9 @@ function isChange(value: unknown): value is Change {
   }
   if (value.did === 'remove') {
     return isProject(value.project) && Array.isArray(value.above)
+  }
+  if (value.did === 'line-up') {
+    return Array.isArray(value.windows) && value.windows.every(isPutBack)
   }
   return (
     value.did === 'find' &&
@@ -282,6 +289,15 @@ export function setIcon(
   }
 }
 
+/** Remembers where windows were before they lined up. */
+export function rememberLineUp(
+  list: ProjectList,
+  windows: readonly PutBack[],
+  id: string,
+): ProjectList {
+  return remember(list, list.projects, { id, did: 'line-up', windows })
+}
+
 function putBack(
   projects: readonly Project[],
   project: Project,
@@ -322,6 +338,10 @@ function takeBack(list: ProjectList, change: Change, real: RealFolder): Answer {
       list: { ...list, projects: withIcon(list.projects, folder, before) },
       says: `Undid changing the icon of ${projectName(folder)}.`,
     }
+  }
+  if (change.did === 'line-up') {
+    const { windows } = change
+    return { list, says: 'Undid lining up the windows.', windows }
   }
   const { from, to } = change
   const refusal = refuseFolder(list, to, from, real)

@@ -4,7 +4,10 @@ import path from 'node:path'
 
 import * as vscode from 'vscode'
 
+import { DesktopError } from '../windows/desktop'
 import type { Switcher } from '../windows/go'
+import type { LineUp } from '../windows/line-up'
+import type { PutBack } from '../windows/spot'
 import { chooseIcon } from './choose-icon'
 import { isGone, realFolder } from './folder'
 import {
@@ -14,13 +17,14 @@ import {
   pointProject,
   type ProjectList,
   projectName,
+  rememberLineUp,
   removeProject,
   setIcon,
   shortFolder,
   undoChange,
 } from './projects'
 import { findProjects, searchFolder } from './search'
-import { ListError, type Store } from './store'
+import { ListError, NEWER_LIST, type Store } from './store'
 import { type ListView, openFolder, type ProjectRow } from './view'
 
 /** A second click this soon was meant for the row that just went. */
@@ -29,6 +33,8 @@ const DOUBLE_CLICK_MS = 500
 const OPEN_FILE = 'Open the list file'
 
 const FIND_FOLDER = 'Find the folder'
+
+const NO_LINE_UP = 'Lobby can line up windows on Windows only, for now.'
 
 /** What a command acts on, being a row of the list or a folder alone. */
 type Target = ProjectRow | { folder: string }
@@ -120,6 +126,10 @@ async function explain(store: Store, work: () => Promise<void>): Promise<void> {
   try {
     await work()
   } catch (error) {
+    if (error instanceof DesktopError) {
+      void vscode.window.showErrorMessage(error.message)
+      return
+    }
     if (!(error instanceof ListError)) throw error
     const ways = error.code === 'unreadable' ? [OPEN_FILE] : []
     void vscode.window
@@ -138,6 +148,8 @@ export function registerCommands(
   store: Store,
   view: ListView,
   switcher: Switcher,
+  /** Missing where Lobby cannot move windows. */
+  lineUp: LineUp | undefined,
 ): vscode.Disposable[] {
   let lastTaken = -Infinity
 
@@ -149,9 +161,45 @@ export function registerCommands(
     return outcome
   }
 
+  async function remember(
+    windows: readonly PutBack[],
+    id: string,
+  ): Promise<void> {
+    await save((list) => ({
+      list: rememberLineUp(list, windows, id),
+      says: '',
+    }))
+  }
+
+  /** Puts windows back, and keeps the undo when that fails. */
+  async function putBack(windows: readonly PutBack[]): Promise<string> {
+    if (!lineUp) return NO_LINE_UP
+    try {
+      return await lineUp.putBack(windows)
+    } catch (error) {
+      await remember(windows, randomUUID())
+      throw error
+    }
+  }
+
   async function undo(id?: string): Promise<void> {
-    const { says } = await save((list) => undoChange(list, realFolder, id))
-    void vscode.window.showInformationMessage(says)
+    const windows: PutBack[] = []
+    const { says } = await save((list) => {
+      const answer = undoChange(list, realFolder, id)
+      windows.push(...(answer.windows ?? []))
+      return answer
+    })
+    void vscode.window.showInformationMessage(
+      windows.length > 0 ? await putBack(windows) : says,
+    )
+  }
+
+  function sayWithUndo(says: string, id: string): void {
+    void vscode.window
+      .showInformationMessage(says, 'Undo')
+      .then(async (pressed) => {
+        if (pressed) await explain(store, () => undo(id))
+      })
   }
 
   /** Adds a project, and says whether it was new. */
@@ -211,11 +259,8 @@ export function registerCommands(
     if (!view.projects.some((project) => project.real === real)) {
       switcher.stopWaiting(folder)
     }
-    void vscode.window
-      .showInformationMessage(says, ...(changed ? ['Undo'] : []))
-      .then(async (pressed) => {
-        if (pressed) await explain(store, () => undo(id))
-      })
+    if (changed) sayWithUndo(says, id)
+    else void vscode.window.showInformationMessage(says)
   }
 
   async function chooseGone(): Promise<string | undefined> {
@@ -299,6 +344,26 @@ export function registerCommands(
       if (!changed || !view.isVisible) {
         void vscode.window.showInformationMessage(says)
       }
+    },
+    async lineUpWindows() {
+      if (!lineUp) {
+        void vscode.window.showInformationMessage(NO_LINE_UP)
+        return
+      }
+      const { list, isNewer } = await store.read()
+      // Windows that moved with nothing to undo them would be lost
+      if (isNewer) throw new ListError('newer', NEWER_LIST)
+      const listed = new Set(list.projects.map(({ path }) => realFolder(path)))
+      const { says, windows } = await lineUp.run((folder) =>
+        listed.has(realFolder(folder)),
+      )
+      if (windows.length === 0) {
+        void vscode.window.showInformationMessage(says)
+        return
+      }
+      const id = randomUUID()
+      await remember(windows, id)
+      sayWithUndo(says, id)
     },
     undo: () => undo(),
     openTheListFile: () => openListFile(store),

@@ -99,16 +99,49 @@ describe('the open windows', () => {
     expect(roster.windowOf(path.join(root, 'bravo'))).toEqual(showing('bravo'))
   })
 
-  it.each([undefined, 'alpha', { folders: '/alpha', address: '' }])(
-    'reads a window answering %j as one it does not know',
-    async (answer) => {
-      await openWindow(7, () => answer)
+  it.each([
+    undefined,
+    'alpha',
+    { folders: '/alpha', address: '' },
+    { folders: [], address: '', name: 7 },
+  ])('reads a window answering %j as one it does not know', async (answer) => {
+    await openWindow(7, () => answer)
 
-      await roster.look()
+    await roster.look()
 
-      expect(roster.windowOf(path.join(root, 'alpha'))).toBeUndefined()
-    },
-  )
+    expect(roster.windowOf(path.join(root, 'alpha'))).toBeUndefined()
+  })
+
+  it('names every open window, each once', async () => {
+    const both = { ...showing('alpha', 'bravo'), name: 'both (Workspace)' }
+    const bravo = { ...showing('bravo'), name: 'bravo [WSL: Ubuntu]' }
+    await openWindow(7, both)
+    await openWindow(8, bravo)
+
+    await roster.look()
+
+    expect(roster.windows()).toHaveLength(2)
+    expect(roster.windows()).toEqual(expect.arrayContaining([both, bravo]))
+  })
+
+  it('knows a window of an older Lobby, which gives no name', async () => {
+    await openWindow(7, showing('alpha'))
+
+    await roster.look()
+
+    expect(roster.windows()).toEqual([showing('alpha')])
+  })
+
+  it('takes a new name from a window that stays', async () => {
+    let name = 'alpha'
+    await openWindow(7, () => ({ ...showing('alpha'), name }))
+    await roster.look()
+    name = 'mine (Workspace)'
+
+    await roster.look()
+
+    expect(roster.windows()).toEqual([{ ...showing('alpha'), name }])
+  })
 
   it('says when a window comes and when it goes', async () => {
     stops.push(roster.watch(heard))

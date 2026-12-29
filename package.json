@@ -129,6 +129,12 @@
         "category": "Lobby"
       },
       {
+        "command": "lobby.lineUpWindows",
+        "title": "Line up windows",
+        "category": "Lobby",
+        "icon": "$(layout-centered)"
+      },
+      {
         "command": "lobby.undo",
         "title": "Undo",
         "category": "Lobby"
@@ -142,9 +148,14 @@
     "menus": {
       "view/title": [
         {
+          "command": "lobby.lineUpWindows",
+          "when": "view == lobby.list && lobby.canLineUp",
+          "group": "navigation@1"
+        },
+        {
           "command": "lobby.addProject",
           "when": "view == lobby.list",
-          "group": "navigation"
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -183,6 +194,13 @@
     "configuration": {
       "title": "Lobby",
       "properties": {
+        "lobby.lineUpWidth": {
+          "type": "integer",
+          "default": 1920,
+          "minimum": 400,
+          "scope": "application",
+          "markdownDescription": "How wide a window gets when you line up windows, which works on Windows only for now. A width past the screen's means the whole screen. A new width counts from the next press."
+        },
         "lobby.searchFolder": {
           "type": "string",
           "default": "~/repos",
@@ -234,7 +252,7 @@
     "test:run": "vitest run --reporter=verbose",
     "test:window": "bun run package && bun scripts/window-test.ts --project window",
     "screenshot": "bun run package && bun scripts/window-test.ts --project screenshot",
-    "build": "esbuild extension=src/extension.ts lobby=src/cli/main.ts --bundle --platform=node --target=node22 --format=cjs --external:vscode --outdir=dist --out-extension:.js=.cjs",
+    "build": "esbuild extension=src/extension.ts lobby=src/cli/main.ts --bundle --platform=node --target=node22 --format=cjs --external:vscode --loader:.ps1=text --outdir=dist --out-extension:.js=.cjs",
     "vscode:prepublish": "bun run build",
     "package": "vsce package --no-dependencies --allow-unused-files-pattern --out lobby.vsix",
     "prepare": "husky",

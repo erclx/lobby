@@ -11,9 +11,10 @@ Open VS Code's settings and search for `lobby`.
 
 | Setting              | What it does                                                     | Default   |
 | -------------------- | ---------------------------------------------------------------- | --------- |
+| `lobby.lineUpWidth`  | How wide a window gets when you [line up windows](windows.md)    | `1920`    |
 | `lobby.searchFolder` | The folder searched for projects when you add one, 3 levels down | `~/repos` |
 
-When that folder does not exist, adding a project opens the folder picker. A project's own settings file cannot change it.
+When the search folder does not exist, adding a project opens the folder picker. A project's own settings file can change neither setting.
 
 ## Where your list is kept
 
