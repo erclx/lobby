@@ -48,9 +48,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  systems:
+    name: 🖥️ Other Systems
+    uses: ./.github/workflows/window-systems.yml
+    with:
+      ref: ${{ inputs.tag }}
+
   marketplace:
     name: 🚀 VS Code Marketplace
-    needs: package
+    needs: [package, systems]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -79,7 +85,7 @@ jobs:
 
   open-vsx:
     name: 🚀 Open VSX
-    needs: package
+    needs: [package, systems]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -108,7 +114,7 @@ jobs:
 
   github-release:
     name: 🏷️ GitHub Release
-    needs: package
+    needs: [package, systems]
     runs-on: ubuntu-latest
     permissions:
       contents: write
