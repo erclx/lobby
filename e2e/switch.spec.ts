@@ -361,6 +361,27 @@ test.describe('the keyboard', () => {
   })
 })
 
+test.describe('projects with icons of their own', () => {
+  test.use({ situation: 'icons' })
+
+  test('the spinner takes the place of a picked icon until the window is there', async ({
+    window,
+  }) => {
+    await goToRow(window)
+    const icon = projectRow(window, 'bravo').locator(
+      '.custom-view-tree-node-item-icon',
+    )
+    await expect(icon).toHaveCSS('background-image', /sun\.svg/)
+
+    await projectRow(window, 'bravo').click()
+
+    await expect(icon).toHaveClass(/codicon-loading/)
+    await expectOpen(window, 'bravo')
+    await expect(icon).toHaveCSS('background-image', /sun\.svg/)
+    await expect(icon).not.toHaveClass(/codicon-loading/)
+  })
+})
+
 test.describe('a project whose folder is gone', () => {
   test.use({ situation: 'folder-missing' })
 
