@@ -26,10 +26,10 @@ async function writePicture(target: Locator, file: string): Promise<void> {
 }
 
 for (const [part, cases] of Object.entries(PARTS)) {
-  for (const { name, arrange } of cases) {
+  for (const { name, situation, arrange } of cases) {
     for (const theme of THEME_NAMES) {
       test.describe(`${part}/${name}`, () => {
-        test.use({ theme })
+        test.use({ theme, situation })
 
         test(theme, async ({ window }) => {
           await arrange(window)

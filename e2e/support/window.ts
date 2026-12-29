@@ -5,6 +5,7 @@ import path from 'node:path'
 import { _electron, type Page, test as base } from '@playwright/test'
 import { resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron'
 
+import { buildSituation, type Situation } from './situation'
 import {
   cleanEnv,
   downloadVSCode,
@@ -23,6 +24,8 @@ const THEMES = {
 
 interface WindowFixtures {
   theme: Theme
+  /** What the list shows, by the name of its situation. */
+  situation: Situation
   window: Page
 }
 
@@ -36,14 +39,14 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
     { scope: 'worker', timeout: 300_000 },
   ],
   theme: ['dark', { option: true }],
-  window: async ({ theme, vscode }, use, testInfo) => {
+  situation: ['empty', { option: true }],
+  window: async ({ theme, situation, vscode }, use, testInfo) => {
     const home = await mkdtemp(path.join(tmpdir(), 'lobby-'))
     const user = path.join(home, 'user')
     const extensions = path.join(home, 'extensions')
-    const project = path.join(home, 'alpha')
-    await Promise.all([
+    const [project] = await Promise.all([
+      buildSituation(situation, home),
       mkdir(path.join(user, 'User'), { recursive: true }),
-      mkdir(project),
     ])
     await writeFile(
       path.join(user, 'User', 'settings.json'),
