@@ -36,13 +36,16 @@ describe('talking to the script', () => {
 
   afterEach(() => rm(folder, { recursive: true, force: true }))
 
-  /** Stands in for PowerShell with a few lines of Node.js. */
+  /**
+   * Stands in for PowerShell with a few lines of Node.js. It runs outside the
+   * folder, since Windows removes no folder a program still runs in.
+   */
   async function speaking(lines: string, patience?: number) {
     const file = path.join(folder, 'script.cjs')
     await writeFile(file, lines)
     return createDesktop(
       async () => ({ file: process.execPath, args: [file] }),
-      { home: folder, env: process.env, patience },
+      { home: tmpdir(), env: process.env, patience },
     )
   }
 
@@ -95,7 +98,7 @@ describe('talking to the script', () => {
   it('fails when there is no such program', async () => {
     const desktop = createDesktop(
       async () => ({ file: path.join(folder, 'gone'), args: [] }),
-      { home: folder, env: {} },
+      { home: tmpdir(), env: {} },
     )
 
     await expect(desktop.move(() => [MOVE])).rejects.toThrow('Lobby could not')
