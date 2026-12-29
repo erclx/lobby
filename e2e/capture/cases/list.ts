@@ -31,4 +31,9 @@ export const LIST_CASES: readonly CaptureCase[] = [
     situation: 'not-listed',
     arrange: showRows('Add this project', 'alpha', 'bravo'),
   },
+  {
+    name: 'icons',
+    situation: 'icons',
+    arrange: showRows('alpha', 'bravo', 'charlie', 'delta'),
+  },
 ]

@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import * as vscode from 'vscode'
 
 import { isGone, realFolder } from './folder'
+import { drawIcon, type DrawnIcon } from './icon'
 import {
   isListed,
   type ProjectList,
@@ -20,6 +21,9 @@ export interface ProjectRow {
   isGone: boolean
   /** Where it is, when another project has the same name. */
   where: string | undefined
+  icon: DrawnIcon
+  /** The images its icon needs and cannot find. */
+  missingImages: readonly string[]
 }
 
 interface AddRow {
@@ -54,12 +58,20 @@ async function buildRows(list: ProjectList): Promise<Row[]> {
     ).values(),
   ]
   const rows: Row[] = await Promise.all(
-    projects.map(async (project) => ({
-      kind: 'project' as const,
-      folder: project.path,
-      isGone: await isGone(project.path),
-      where: tellApart(project, projects, homedir()),
-    })),
+    projects.map(async (project) => {
+      const [gone, { icon, missing }] = await Promise.all([
+        isGone(project.path),
+        drawIcon(project.icon),
+      ])
+      return {
+        kind: 'project' as const,
+        folder: project.path,
+        isGone: gone,
+        where: tellApart(project, projects, homedir()),
+        icon,
+        missingImages: missing,
+      }
+    }),
   )
   const here = openFolder()
   if (rows.length > 0 && here && !isListed(list, here, realFolder)) {
@@ -68,7 +80,22 @@ async function buildRows(list: ProjectList): Promise<Row[]> {
   return rows
 }
 
-function drawProject({ folder, isGone, where }: ProjectRow): vscode.TreeItem {
+function iconPath(icon: DrawnIcon, isGone: boolean): vscode.IconPath {
+  if ('dark' in icon) {
+    return {
+      dark: vscode.Uri.file(icon.dark),
+      light: vscode.Uri.file(icon.light),
+    }
+  }
+  const color = isGone ? 'disabledForeground' : icon.themeColor
+  return new vscode.ThemeIcon(
+    icon.name,
+    color ? new vscode.ThemeColor(color) : undefined,
+  )
+}
+
+function drawProject(row: ProjectRow): vscode.TreeItem {
+  const { folder, isGone, where, icon, missingImages } = row
   const item = new vscode.TreeItem(projectName(folder))
   const state = isGone ? ['folder not found'] : []
   item.id = folder
@@ -77,11 +104,11 @@ function drawProject({ folder, isGone, where }: ProjectRow): vscode.TreeItem {
     projectName(folder),
     ...state,
     shortFolder(folder, homedir()),
+    ...missingImages.map(
+      (image) => `image not found at ${shortFolder(image, homedir())}`,
+    ),
   ].join(', ')
-  item.iconPath = new vscode.ThemeIcon(
-    'window',
-    isGone ? new vscode.ThemeColor('disabledForeground') : undefined,
-  )
+  item.iconPath = iconPath(icon, isGone)
   item.contextValue = isGone ? 'projectGone' : 'project'
   return item
 }

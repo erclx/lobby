@@ -97,6 +97,12 @@
         "enablement": "workspaceFolderCount != 0"
       },
       {
+        "command": "lobby.changeTheIcon",
+        "title": "Change icon",
+        "category": "Lobby",
+        "icon": "$(edit)"
+      },
+      {
         "command": "lobby.takeItOffTheList",
         "title": "Take it off the list",
         "category": "Lobby",
@@ -128,14 +134,24 @@
       ],
       "view/item/context": [
         {
+          "command": "lobby.changeTheIcon",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "inline@1"
+        },
+        {
           "command": "lobby.takeItOffTheList",
           "when": "view == lobby.list && viewItem =~ /^project/",
-          "group": "inline"
+          "group": "inline@2"
         },
         {
           "command": "lobby.findTheFolder",
           "when": "view == lobby.list && viewItem == projectGone",
           "group": "1_open"
+        },
+        {
+          "command": "lobby.changeTheIcon",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "5_change"
         },
         {
           "command": "lobby.takeItOffTheList",
