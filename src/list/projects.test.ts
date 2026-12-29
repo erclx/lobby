@@ -91,6 +91,29 @@ describe('taking off a project opened through a link', () => {
   })
 })
 
+describe('two rows that lead to one folder', () => {
+  const LINK = '/made-up/other/alpha'
+  const real = (folder: string): string => (folder === LINK ? ALPHA : folder)
+  const before: ProjectList = {
+    ...NEW_LIST,
+    projects: [{ path: ALPHA }, { path: BRAVO }, { path: LINK, icon: 'flask' }],
+  }
+
+  it('lose only the one taken off', () => {
+    const { list } = removeProject(before, LINK, 'one', real)
+
+    expect(foldersOf(list)).toEqual([ALPHA, BRAVO])
+  })
+
+  it('are both back after undo, with every field', () => {
+    const taken = removeProject(before, LINK, 'one', real).list
+
+    const { list } = undoChange(taken, real)
+
+    expect(list.projects).toEqual(before.projects)
+  })
+})
+
 describe('pointing at a new folder', () => {
   it('keeps the place and every other field of the project', () => {
     const before: ProjectList = {
@@ -113,6 +136,14 @@ describe('pointing at a new folder', () => {
 
     expect(list).toBe(before)
     expect(says).toBe('bravo is already on the list.')
+  })
+
+  it('changes nothing for the folder it already has', () => {
+    const before = listOf(ALPHA)
+
+    const { list } = pointProject(before, ALPHA, ALPHA, 'one', asIs)
+
+    expect(list).toBe(before)
   })
 
   it('changes nothing for a project another window took off', () => {
@@ -194,6 +225,15 @@ describe('undo', () => {
     expect(foldersOf(list)).toEqual([ALPHA, BRAVO])
   })
 
+  it('points a project back when its old folder is now a link to the new one', () => {
+    const moved = pointProject(listOf(ALPHA), ALPHA, DELTA, 'one', asIs).list
+    const real = (folder: string): string => (folder === ALPHA ? DELTA : folder)
+
+    const { list } = undoChange(moved, real)
+
+    expect(foldersOf(list)).toEqual([ALPHA])
+  })
+
   it('takes back the last change first, one at a time', () => {
     const one = addProject(NEW_LIST, ALPHA, 'one', asIs).list
     const two = addProject(one, BRAVO, 'two', asIs).list
@@ -214,7 +254,7 @@ describe('undo', () => {
     const { list, says } = undoChange(two, asIs, 'one')
 
     expect(list).toBe(two)
-    expect(says).toBe('That change is already undone.')
+    expect(says).toBe('That change can no longer be undone.')
   })
 
   it('leaves a change it does not know for the Lobby that made it', () => {

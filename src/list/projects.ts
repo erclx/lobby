@@ -149,21 +149,24 @@ export function removeProject(
   id: string,
   real: RealFolder,
 ): Answer {
-  const wanted = real(folder)
-  const index = list.projects.findIndex(({ path }) => real(path) === wanted)
-  const project = list.projects[index]
+  // Two rows can lead to one folder, so the row's own path comes first
+  const project =
+    list.projects.find(({ path }) => path === folder) ??
+    list.projects.find(({ path }) => real(path) === real(folder))
   if (!project) {
     return { list, says: `${projectName(folder)} is already off the list.` }
   }
   return {
     list: remember(
       list,
-      list.projects.filter(({ path }) => real(path) !== wanted),
+      list.projects.filter(({ path }) => path !== project.path),
       {
         id,
         did: 'remove',
         project,
-        above: list.projects.slice(0, index).map(({ path }) => path),
+        above: list.projects
+          .slice(0, list.projects.indexOf(project))
+          .map(({ path }) => path),
       },
     ),
     says: `${projectName(project.path)} is off the list. Its files are untouched.`,
@@ -190,7 +193,8 @@ function refuseFolder(
   if (!list.projects.some(({ path }) => path === from)) {
     return `${projectName(from)} is no longer on the list.`
   }
-  if (isListed(list, to, real)) {
+  const others = list.projects.filter(({ path }) => path !== from)
+  if (from === to || isListed({ ...list, projects: others }, to, real)) {
     return `${projectName(to)} is already on the list.`
   }
   return undefined
@@ -239,7 +243,7 @@ function takeBack(list: ProjectList, change: Change, real: RealFolder): Answer {
   if (change.did === 'remove') {
     const { project, above } = change
     const name = projectName(project.path)
-    if (isListed(list, project.path, real)) {
+    if (list.projects.some(({ path }) => path === project.path)) {
       return { list, says: `${name} is already on the list.` }
     }
     return {
@@ -272,7 +276,9 @@ export function undoChange(
   if (change === undefined) {
     return {
       list,
-      says: id ? 'That change is already undone.' : 'There is nothing to undo.',
+      says: id
+        ? 'That change can no longer be undone.'
+        : 'There is nothing to undo.',
     }
   }
   if (!isChange(change)) {
