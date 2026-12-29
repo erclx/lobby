@@ -29,11 +29,18 @@ async function take(window: Page, entry: string): Promise<void> {
   await row.first().click()
 }
 
+/**
+ * Types a path into VS Code's own picker and takes it. Until the picker lists
+ * the folder of that path, its button goes up a folder instead.
+ */
 async function pickImage(window: Page, file: string): Promise<void> {
   const box = inputBox(window)
   const button = box.getByRole('button', { name: 'Use this image' })
   await expect(button).toBeVisible()
   await box.getByRole('textbox').fill(file)
+  await expect(
+    box.getByRole('option', { name: path.basename(file) }),
+  ).toBeVisible()
   await button.click()
 }
 
