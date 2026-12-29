@@ -8,6 +8,7 @@ import {
   goToRow,
   lobbySection,
   message,
+  openTerminal,
   projectNames,
   projectRow,
   sectionTitle,
@@ -139,10 +140,7 @@ test.describe('who waits', () => {
     await desktop.bringForward(window)
     await expectInFront(desktop, 'alpha')
     await expect(statusTotal(window)).toHaveText('Lobby: 1 waiting', NEXT_READ)
-    await window.keyboard.press('Control+Backquote')
-    await expect(window.locator('.part.panel .xterm :focus')).toBeAttached({
-      timeout: 20_000,
-    })
+    await openTerminal(window)
 
     await window.keyboard.press('Alt+Shift+L')
 

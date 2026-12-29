@@ -88,3 +88,22 @@ export function message(window: Page, text: string): Locator {
 export function inputBox(window: Page): Locator {
   return window.locator('.quick-input-widget')
 }
+
+function terminal(window: Page): Locator {
+  return window.locator('.part.panel .xterm')
+}
+
+/** The terminal in the panel, when the keyboard is in it. */
+export function keyboardInTerminal(window: Page): Locator {
+  return terminal(window).locator('*:focus')
+}
+
+/**
+ * Opens a terminal and clicks into it. The key alone leaves the keyboard where
+ * it was when VS Code is still looking for the machine's shells.
+ */
+export async function openTerminal(window: Page): Promise<void> {
+  await window.keyboard.press('Control+Backquote')
+  await terminal(window).click({ timeout: 20_000 })
+  await expect(keyboardInTerminal(window)).toBeAttached()
+}
