@@ -24,6 +24,8 @@ jobs:
         include:
           - system: macOS
             runner: macos-latest
+          - system: Windows
+            runner: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
