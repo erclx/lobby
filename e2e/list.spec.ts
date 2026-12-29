@@ -22,7 +22,10 @@ async function openAddBox(window: Page): Promise<void> {
   await section.getByRole('button', { name: 'Add project' }).click()
 }
 
-/** Types a folder into VS Code's own picker and takes it. */
+/**
+ * Types a folder into VS Code's own picker and takes it. Until the picker lists
+ * that folder, its button goes up a folder instead.
+ */
 async function pickFolder(
   window: Page,
   folder: string,
@@ -31,6 +34,9 @@ async function pickFolder(
   const box = inputBox(window)
   await expect(box.getByRole('button', { name: button })).toBeVisible()
   await box.getByRole('textbox').fill(folder)
+  await expect(
+    box.getByRole('option', { name: path.basename(folder) }),
+  ).toBeVisible()
   await box.getByRole('button', { name: button }).click()
 }
 
