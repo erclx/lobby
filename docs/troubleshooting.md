@@ -27,7 +27,25 @@ Another extension with the same key. For `Alt+L` in a terminal, see [Keys](keys.
 
 ## Numbers are missing or wrong
 
-What to run to see what Claude Code answers.
+Run the question Lobby asks in a terminal, on the same side as your projects:
+
+```bash
+claude agents --json --all
+```
+
+A session waits when its `state` is `blocked` or its `status` is `waiting`. Compare the `cwd` of each one with the folders on your list, since a session outside them is not counted.
+
+- **The command prints an error:** Claude Code is too old for it, so update it
+- **It prints a list, and Lobby reads `no counts`:** Claude Code changed its answer, so look for a newer Lobby
+- **The command is not found:** install Claude Code, or add its folder to `PATH`
+
+### Lobby does not find Claude Code
+
+**Claude Code was not found** means no folder on the `PATH` of VS Code holds `claude`. VS Code reads `PATH` when it starts, so close every window and open it again after you install Claude Code. On Windows without WSL, Lobby also looks in `.local\bin` in your home folder.
+
+### A number has no color, or none shows
+
+VS Code can turn off numbers and colors in the Explorer, and Lobby's go with them. Turn on `explorer.decorations.badges` and `explorer.decorations.colors` in the settings.
 
 ## Report a problem
 
