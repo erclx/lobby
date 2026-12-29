@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
@@ -13,7 +13,7 @@ import {
 } from '@playwright/test'
 import { resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron'
 
-import { holdScreen } from './screen'
+import { holdScreen, PLACES_FOLDER, screenPlaces } from './screen'
 import { buildSituation, type Situation } from './situation'
 import {
   cleanEnv,
@@ -85,11 +85,21 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
         await use({})
         return
       }
-      const screen = await holdScreen(process.env)
+      const places = screenPlaces(availableParallelism())
+      const screen = await holdScreen({
+        env: process.env,
+        folder: PLACES_FOLDER,
+        places,
+        waiting: () =>
+          console.log(
+            `Waiting for one of the ${places} hidden screens this machine allows`,
+          ),
+      })
       await use(screen.env)
       await screen.release()
     },
-    { scope: 'worker' },
+    // Its own limit, and none, since another session's run can take long
+    { scope: 'worker', timeout: 0 },
   ],
   vscode: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape

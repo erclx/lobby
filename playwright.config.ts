@@ -2,14 +2,16 @@ import { availableParallelism } from 'node:os'
 
 import { defineConfig } from '@playwright/test'
 
+import { screenPlaces } from './e2e/support/screen'
+
 /**
  * How many parts of a run go side by side. Two windows on one screen take the
  * keyboard from each other, and Linux alone gives each part a screen of its own.
- * One part loads about three cores. On GitHub, machines are the parts.
+ * More than four were never tried. On GitHub, machines are the parts.
  */
 const PARTS =
   process.platform === 'linux' && !process.env.CI
-    ? Math.min(4, Math.max(1, Math.floor(availableParallelism() / 4)))
+    ? Math.min(4, screenPlaces(availableParallelism()))
     : 1
 
 export default defineConfig({
