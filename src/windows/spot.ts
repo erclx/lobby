@@ -61,6 +61,8 @@ export interface LineUpPlan {
   readonly moves: readonly Move[]
   /** The names of the open projects no title held. */
   readonly missed: readonly string[]
+  /** How many windows are in the center already. */
+  readonly centered: number
 }
 
 /** A window this close counts as there, since some tools leave a small gap. */
@@ -128,12 +130,16 @@ export function planLineUp({
   const center = centerOf(seen.screen, width)
   const found: string[] = []
   const moves: Move[] = []
+  let centered = 0
   for (const { handle, pid, title, state, frame, place } of seen.windows) {
     const owner = ownerOf(title, names, separator)
     if (owner === undefined || !wanted.has(owner)) continue
     found.push(owner)
     if (state === 'minimized' || state === 'full') continue
-    if (isClose(frame, center)) continue
+    if (isClose(frame, center)) {
+      centered += 1
+      continue
+    }
     moves.push({ handle, pid, to: { kind: 'frame', ...center }, from: place })
   }
   const missed = [...wanted].filter((name) => {
@@ -141,7 +147,7 @@ export function planLineUp({
       all.filter((one) => one === name).length
     return count(found) < count(listed.map((project) => project.name))
   })
-  return { moves, missed }
+  return { moves, missed, centered }
 }
 
 function isPlace(value: unknown): value is Place {
