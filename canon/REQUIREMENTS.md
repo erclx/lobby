@@ -39,7 +39,7 @@ This record holds at most 600 words.
 
 ### Machines and privacy
 
-- Windows with WSL comes first, then macOS. Each machine keeps its own list.
+- Windows with WSL comes first, then macOS, then Windows without WSL. Each machine keeps its own list, and Windows and WSL on one machine each keep theirs.
 - A switch has to feel instant.
 - Nothing leaves the machine. Lobby sends no telemetry and needs no account.
 - Pictures and demos show made-up projects, never someone's real ones.

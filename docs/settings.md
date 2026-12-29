@@ -17,10 +17,15 @@ When that folder does not exist, adding a project opens the folder picker. A pro
 
 ## Where your list is kept
 
-Lobby keeps the list in `~/.config/lobby/list.json`, or in `$XDG_CONFIG_HOME/lobby` when you set that. On Windows with WSL, that is inside WSL. Run **Lobby: Open the list file** to see it.
+Lobby keeps the list in `~/.config/lobby/list.json`, or in `$XDG_CONFIG_HOME/lobby` when you set that. Run **Lobby: Open the list file** to see it.
+
+- On Windows, `~` is your user folder, such as `C:\Users\Sam`
+- In a window connected to WSL, `~` is your home folder inside WSL
+- Each machine keeps its own list, since the same project can sit in another folder there
+
+If you use Windows both with and without WSL, each side keeps a list of its own. A project you add on one side never shows on the other.
 
 - Copy the file to back it up
-- Each machine keeps its own, since the same project can sit in another folder there
 - Set `LOBBY_HOME` to a folder to keep the list somewhere else
 
 When Lobby cannot read the file, it says so and never saves over it. Fix the file, or delete it to start over.
