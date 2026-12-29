@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import { NEW_LIST } from '../src/list/projects'
 import {
   expectNumber,
   goToLobby,
@@ -188,6 +190,35 @@ test.describe('counts that cannot be read', () => {
     await answerAsClaude(home, 'changed')
     await expectNumber(window, 'bravo', 'none')
     await expect(statusTotal(window)).toHaveText('Lobby: no counts')
+  })
+})
+
+test.describe('counts that take their time', () => {
+  test.use({ situation: 'slow-counts' })
+
+  test('the counts say Lobby is still checking, whatever else changes the list', async ({
+    window,
+    home,
+  }, testInfo) => {
+    const checking = lobbySection(window).getByText(
+      'Checking which sessions need you.',
+    )
+    await goToLobby(window)
+    await expect(checking).toBeVisible()
+
+    await writeFile(
+      path.join(home, 'lobby/list.json'),
+      JSON.stringify({
+        ...NEW_LIST,
+        projects: [{ path: path.join(home, 'repos/bravo') }],
+      }),
+    )
+
+    await expect(projectNames(window)).toHaveText(['Add this project', 'bravo'])
+    // Read at once, since the answer that takes the words away comes soon
+    expect(await checking.isVisible()).toBe(true)
+    await window.screenshot({ path: testInfo.outputPath('checking.png') })
+    await expect(checking).toBeHidden()
   })
 })
 

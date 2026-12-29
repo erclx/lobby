@@ -44,6 +44,7 @@ export function createNumbers(
   let answer: ClaudeAnswer | undefined
   let counts = NOBODY
   let updates = 0
+  let isSlow = false
   const changed = new vscode.EventEmitter<vscode.Uri[]>()
   const total = vscode.window.createStatusBarItem(
     'lobby.waiting',
@@ -53,6 +54,12 @@ export function createNumbers(
 
   function isHere(real: string): boolean {
     return switcher.stateOf(real) === 'here'
+  }
+
+  /** Why there are no numbers now, or nothing when there are. */
+  function reason(): string | undefined {
+    if (!answer) return isSlow ? WHY.checking : undefined
+    return answer.kind === 'ready' ? undefined : WHY[answer.kind]
   }
 
   function drawTotal(): void {
@@ -98,10 +105,7 @@ export function createNumbers(
       counts = next
       changed.fire([...touched].map(rowAddress))
     }
-    view.showWaiting(
-      counts,
-      answer && answer.kind !== 'ready' ? WHY[answer.kind] : undefined,
-    )
+    view.showWaiting(counts, reason())
     drawTotal()
   }
 
@@ -112,7 +116,10 @@ export function createNumbers(
       answer = said
       void update()
     },
-    isSlow: () => view.showWaiting(counts, WHY.checking),
+    isSlow() {
+      isSlow = true
+      view.showWaiting(counts, reason())
+    },
   })
 
   function say(words: string): void {
