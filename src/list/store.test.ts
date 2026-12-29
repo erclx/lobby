@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -32,13 +33,36 @@ const run = promisify(execFile)
 const addAlpha = (list: ProjectList) =>
   addProject(list, '/made-up/alpha', 'one', (folder) => folder)
 
+/** Lets nobody make a file in a folder, the person who runs this included. */
+async function closeFolder(folder: string): Promise<void> {
+  if (process.platform === 'win32') {
+    // Everybody, by the number Windows gives them in every language
+    await run('icacls', [folder, '/deny', '*S-1-1-0:(WD,AD)'])
+  } else {
+    await chmod(folder, 0o500)
+  }
+}
+
+/** Reads the list again and again, and returns how long it was each time. */
+async function readUntil(
+  isDone: () => boolean,
+  folder: string,
+): Promise<number[]> {
+  const store = createStore(folder)
+  const lengths: number[] = []
+  while (!isDone()) {
+    lengths.push((await store.read()).list.projects.length)
+  }
+  return lengths
+}
+
 describe('where the list is kept', () => {
   it.each([
-    ['the config folder', {}, '/home/sam/.config/lobby'],
+    ['the config folder', {}, path.join('/home/sam/.config/lobby')],
     [
       'the config folder the system names',
       { XDG_CONFIG_HOME: '/etc/sam' },
-      '/etc/sam/lobby',
+      path.join('/etc/sam/lobby'),
     ],
     [
       'the folder Lobby is told, over both',
@@ -48,7 +72,7 @@ describe('where the list is kept', () => {
     [
       'the config folder when the variables are empty',
       { XDG_CONFIG_HOME: '', LOBBY_HOME: '' },
-      '/home/sam/.config/lobby',
+      path.join('/home/sam/.config/lobby'),
     ],
   ])('is %s', (_name, env, folder) => {
     expect(listFolder(env, '/home/sam')).toBe(folder)
@@ -191,6 +215,19 @@ describe('the list file', () => {
     })
   })
 
+  it('says so at once when nobody may write to its folder', async () => {
+    const closed = path.join(folder, 'closed')
+    await mkdir(closed)
+    await closeFolder(closed)
+
+    const store = createStore(closed, { patience: 50 })
+
+    // Taken for a held lock, it would wait and then say `busy`
+    await expect(store.change(addAlpha)).rejects.toMatchObject({
+      code: 'unwritable',
+    })
+  })
+
   it('tells a window when another one changed it', async () => {
     const heard = vi.fn()
     const store = createStore(folder)
@@ -211,6 +248,22 @@ describe('the list file', () => {
 
     const { list } = await createStore(folder).read()
     expect(new Set(list.projects.map((project) => project.path)).size).toBe(100)
+  }, 30_000)
+
+  it('refuses no save and never looks empty while others read it', async () => {
+    await createStore(folder).change(addAlpha)
+    let isSaved = false
+    const saving = run(process.execPath, [saver, folder, 'bravo', '150'])
+
+    const [lengths] = await Promise.all([
+      Promise.all([1, 2, 3].map(() => readUntil(() => isSaved, folder))),
+      saving.finally(() => (isSaved = true)),
+    ])
+
+    expect(Math.min(...lengths.map((seen) => seen.length))).toBeGreaterThan(0)
+    expect(lengths.flat().filter((length) => length < 1)).toEqual([])
+    const { list } = await createStore(folder).read()
+    expect(list.projects).toHaveLength(151)
   }, 30_000)
 
   it('loses nothing when several take over from a crashed program', async () => {

@@ -26,6 +26,17 @@ import {
 const LIST_FILE = 'list.json'
 const LOCK_FILE = 'list.lock'
 
+const IS_WINDOWS = process.platform === 'win32'
+
+/** What Windows answers while another program has a file open. */
+const HELD: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY']
+
+/** Long enough for a virus scanner, and short enough to wait for a save. */
+const HELD_MS = 1_000
+
+/** Looks before a list counts as missing, since Windows can hide a new one. */
+const LOOKS = IS_WINDOWS ? 5 : 1
+
 export const NEWER_LIST =
   'A newer Lobby saved this list. Update Lobby to change it.'
 
@@ -73,6 +84,26 @@ function codeOf(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined
 }
 
+function isHeld(error: unknown): boolean {
+  return IS_WINDOWS && HELD.includes(codeOf(error))
+}
+
+/**
+ * Tries again for a while when another program holds the file. Linux and macOS
+ * let a file be replaced or removed while somebody reads it, and Windows does not.
+ */
+export async function patiently<T>(work: () => Promise<T>): Promise<T> {
+  const end = performance.now() + HELD_MS
+  for (;;) {
+    try {
+      return await work()
+    } catch (error) {
+      if (!isHeld(error) || performance.now() > end) throw error
+    }
+    await pause(1 + Math.random() * 9)
+  }
+}
+
 function isRunning(pid: number): boolean {
   try {
     return process.kill(pid, 0)
@@ -97,7 +128,7 @@ async function readDeadLock(lock: string): Promise<string | undefined> {
     const pid = Number.parseInt(text, 10)
     return pid > 0 && !isRunning(pid) ? text : undefined
   } catch (error) {
-    if (codeOf(error) === 'ENOENT') return undefined
+    if (codeOf(error) === 'ENOENT' || isHeld(error)) return undefined
     throw error
   }
 }
@@ -112,6 +143,8 @@ async function tryLock(lock: string, claim: string): Promise<boolean> {
     await link(claim, lock)
     return true
   } catch (error) {
+    // A removed lock stays in the way on Windows until its last reader is done
+    if (isHeld(error)) return false
     if (codeOf(error) !== 'EEXIST') throw error
   }
   const dead = await readDeadLock(lock)
@@ -119,10 +152,10 @@ async function tryLock(lock: string, claim: string): Promise<boolean> {
   const next = `${lock}.next`
   if (!(await tryLock(next, claim))) return false
   if ((await readDeadLock(lock)) === dead) {
-    await rename(next, lock)
+    await patiently(() => rename(next, lock))
     return true
   }
-  await rm(next)
+  await patiently(() => rm(next))
   return false
 }
 
@@ -133,12 +166,24 @@ export function createStore(
   const file = path.join(folder, LIST_FILE)
   const lock = path.join(folder, LOCK_FILE)
 
+  async function readText(looks = LOOKS): Promise<string | undefined> {
+    try {
+      return await patiently(() => readFile(file, 'utf8'))
+    } catch (error) {
+      if (codeOf(error) !== 'ENOENT') throw error
+    }
+    if (looks <= 1) return undefined
+    await pause(5)
+    return readText(looks - 1)
+  }
+
   async function read(): Promise<SavedList> {
     let value: unknown
     try {
-      value = JSON.parse(await readFile(file, 'utf8'))
+      const text = await readText()
+      if (text === undefined) return { list: NEW_LIST, isNewer: false }
+      value = JSON.parse(text)
     } catch (error) {
-      if (codeOf(error) === 'ENOENT') return { list: NEW_LIST, isNewer: false }
       throw new ListError('unreadable', `Lobby cannot read ${file}.`, {
         cause: error,
       })
@@ -176,12 +221,13 @@ export function createStore(
       try {
         await waitForLock(claim)
       } finally {
-        await rm(claim, { force: true })
+        // One left behind does no harm, and failing here would keep the lock
+        await patiently(() => rm(claim, { force: true })).catch(() => {})
       }
       try {
         return await work()
       } finally {
-        await rm(lock, { force: true })
+        await patiently(() => rm(lock, { force: true }))
       }
     } catch (error) {
       if (codeOf(error) === undefined || error instanceof ListError) throw error
@@ -194,13 +240,14 @@ export function createStore(
   /** Call it with the lock held, since every save uses the same second file. */
   async function write(list: ProjectList): Promise<void> {
     const next = `${file}.next`
-    await writeFile(next, `${JSON.stringify(list, null, 2)}\n`, { flush: true })
-    await rename(next, file)
+    const text = `${JSON.stringify(list, null, 2)}\n`
+    await patiently(() => writeFile(next, text, { flush: true }))
+    await patiently(() => rename(next, file))
   }
 
   async function exists(): Promise<boolean> {
     try {
-      await access(file)
+      await patiently(() => access(file))
       return true
     } catch (error) {
       if (codeOf(error) === 'ENOENT') return false
