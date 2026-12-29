@@ -57,6 +57,7 @@ test.describe('on Windows', () => {
     })
     await second?.evaluate((target) => {
       target.setBounds({ x: 120, y: 90, width: 640, height: 480 })
+      target.maximize()
     })
     await last?.evaluate((target) => target.minimize())
     const before = {
@@ -90,6 +91,11 @@ test.describe('on Windows', () => {
 
     expect(await boundsOf(desktop, window)).toEqual(before.alpha)
     expect(await boundsOf(desktop, bravo)).toEqual(before.bravo)
+    await expect(
+      second?.evaluate((target) => target.isMaximized()),
+    ).resolves.toBe(true)
+    // A window that is maximized again must not take the keyboard with it
+    expect((await desktop.front()).split(' - ')).toContain('alpha')
   })
 })
 
