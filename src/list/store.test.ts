@@ -38,7 +38,8 @@ const addAlpha = (list: ProjectList) =>
 /** Lets nobody make a file in a folder, the person who runs this included. */
 async function closeFolder(folder: string): Promise<void> {
   if (process.platform === 'win32') {
-    // Everybody, by the number Windows gives them in every language
+    // Everybody, by the number Windows gives them in every language. Git Bash
+    // started by an administrator writes past this, and PowerShell does not.
     await run('icacls', [folder, '/deny', '*S-1-1-0:(WD,AD)'])
   } else {
     await chmod(folder, 0o500)
