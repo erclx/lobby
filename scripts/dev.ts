@@ -19,6 +19,7 @@ import {
   VSCODE_CACHE,
 } from '../e2e/support/vscode'
 import { createOpener } from './dev/opener'
+import { endWithParent } from './dev/parent'
 
 const FIRST_PORT = 8420
 const LICENSE = 'https://aka.ms/vscode-server-license'
@@ -75,6 +76,7 @@ async function listen(opener: Server, port: number): Promise<number> {
 }
 
 async function main(): Promise<void> {
+  endWithParent()
   const { values, positionals } = parseArgs({
     options: { 'accept-license': { type: 'boolean', default: false } },
     allowPositionals: true,
