@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Page } from '@playwright/test'
@@ -36,6 +37,16 @@ async function open(
   return page
 }
 
+/** Sets the width to line up to, narrower than any screen a test runs on. */
+async function setWidth(home: string, width: number): Promise<void> {
+  const file = path.join(home, 'user', 'User', 'settings.json')
+  const settings = JSON.parse(await readFile(file, 'utf8'))
+  await writeFile(
+    file,
+    JSON.stringify({ ...settings, 'lobby.lineUpWidth': width }),
+  )
+}
+
 test.use({ situation: 'projects' })
 
 test.describe('on Windows', () => {
@@ -46,6 +57,7 @@ test.describe('on Windows', () => {
     desktop,
     home,
   }) => {
+    await setWidth(home, 600)
     await goToRow(window)
     const bravo = await open(desktop, window, home, 'bravo')
     const charlie = await open(desktop, window, home, 'charlie')
@@ -53,10 +65,10 @@ test.describe('on Windows', () => {
       [window, bravo, charlie].map((page) => desktop.app.browserWindow(page)),
     )
     await first?.evaluate((target) => {
-      target.setBounds({ x: 0, y: 0, width: 700, height: 500 })
+      target.setBounds({ x: 0, y: 0, width: 560, height: 480 })
     })
     await second?.evaluate((target) => {
-      target.setBounds({ x: 120, y: 90, width: 640, height: 480 })
+      target.setBounds({ x: 120, y: 90, width: 520, height: 440 })
       target.maximize()
     })
     await last?.evaluate((target) => target.minimize())
@@ -77,6 +89,7 @@ test.describe('on Windows', () => {
     const area = await desktop.app.evaluate(
       ({ screen }) => screen.getPrimaryDisplay().workArea,
     )
+    expect(Math.abs(after.width - 600)).toBeLessThan(20)
     const middle = after.x + after.width / 2
     expect(Math.abs(middle - (area.x + area.width / 2))).toBeLessThan(3)
     expect(Math.abs(after.height - area.height)).toBeLessThan(20)
