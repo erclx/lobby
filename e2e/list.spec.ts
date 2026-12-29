@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test'
 import {
   goToLobby,
   inputBox,
+  keyboardRow,
   lobbySection,
   message,
   projectNames,
@@ -77,6 +78,15 @@ test.describe('an empty list', () => {
 
 test.describe('a list with projects', () => {
   test.use({ situation: 'projects' })
+
+  test('Alt+L puts the keyboard on the open project', async ({ window }) => {
+    await goToLobby(window)
+    await expect(keyboardRow(window)).toHaveText('alpha')
+
+    await window.keyboard.press('ArrowDown')
+
+    await expect(keyboardRow(window)).toHaveText('bravo')
+  })
 
   test('shows a change in a second window', async ({
     window,

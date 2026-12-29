@@ -15,9 +15,7 @@ export async function activate(
   context.subscriptions.push(
     view,
     ...registerCommands(store, view),
-    vscode.commands.registerCommand('lobby.focusTheList', () =>
-      vscode.commands.executeCommand('lobby.list.focus'),
-    ),
+    vscode.commands.registerCommand('lobby.focusTheList', () => view.focus()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => view.refresh()),
     // A second way to notice a change, for a folder that sends no events
     vscode.window.onDidChangeWindowState(({ focused }) => {

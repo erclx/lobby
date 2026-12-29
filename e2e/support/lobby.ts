@@ -26,6 +26,11 @@ export function projectRow(window: Page, name: string): Locator {
   })
 }
 
+/** The row the keyboard is on. */
+export function keyboardRow(window: Page): Locator {
+  return lobbySection(window).locator('.monaco-list:focus .focused')
+}
+
 /** The names on the list from top to bottom, whatever else each row says. */
 export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')

@@ -35,6 +35,8 @@ export interface ListView extends vscode.Disposable {
   readonly projects: readonly ProjectRow[]
   /** Reads the list again and draws it. */
   refresh(): Promise<void>
+  /** Puts the keyboard on the open project, or else on the first row. */
+  focus(): Promise<void>
 }
 
 /** The folder this window has open, the first one when it has several. */
@@ -104,6 +106,8 @@ export function createListView(store: Store): ListView {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
       getChildren: (row) => (row ? [] : [...rows]),
+      // VS Code asks for it before it can go to a row
+      getParent: () => undefined,
       getTreeItem: (row) =>
         row.kind === 'add' ? drawAdd(row) : drawProject(row),
     },
@@ -129,6 +133,22 @@ export function createListView(store: Store): ListView {
     }
   }
 
+  async function refresh(): Promise<void> {
+    reads += 1
+    const mine = reads
+    const next = await read()
+    // A later read can finish first, and an older one must not cover it
+    if (mine !== reads) return
+    rows = next.rows
+    tree.message = next.message
+    await vscode.commands.executeCommand(
+      'setContext',
+      'lobby.listState',
+      next.state,
+    )
+    changed.fire()
+  }
+
   return {
     get isVisible() {
       return tree.visible
@@ -136,20 +156,16 @@ export function createListView(store: Store): ListView {
     get projects() {
       return rows.filter((row) => row.kind === 'project')
     },
-    async refresh() {
-      reads += 1
-      const mine = reads
-      const next = await read()
-      // A later read can finish first, and an older one must not cover it
-      if (mine !== reads) return
-      rows = next.rows
-      tree.message = next.message
-      await vscode.commands.executeCommand(
-        'setContext',
-        'lobby.listState',
-        next.state,
-      )
-      changed.fire()
+    refresh,
+    async focus() {
+      await refresh()
+      const here = openFolder()
+      const real = here && realFolder(here)
+      const row =
+        rows.find(({ folder }) => realFolder(folder) === real) ?? rows[0]
+      // Opening a folded section alone leaves the keys dead until it has rows
+      if (row) await tree.reveal(row, { select: false, focus: true })
+      else await vscode.commands.executeCommand(`${LIST}.focus`)
     },
     dispose() {
       tree.dispose()
