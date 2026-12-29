@@ -123,6 +123,23 @@ describe('reading the sessions', () => {
     expect(() => process.kill(pid, 0)).toThrow('ESRCH')
   })
 
+  it('gives up on a claude that hangs behind a wrapper, and ends both', async () => {
+    await placeClaude('sleep 60 & echo $! > running; wait')
+
+    expect(await readSessions(machine, 300)).toEqual({ kind: 'unreadable' })
+
+    const pid = Number(await readFile(path.join(home, 'running'), 'utf8'))
+    await expect
+      .poll(() => {
+        try {
+          return process.kill(pid, 0)
+        } catch {
+          return false
+        }
+      })
+      .toBe(false)
+  })
+
   it('says when there is no claude', async () => {
     await writeFile(path.join(home, 'bin/claude'), 'not a program')
     machine.env.PATH = path.join(home, 'bin')

@@ -1,4 +1,4 @@
-import { type ChildProcess, execFile } from 'node:child_process'
+import { type ChildProcess, execFile, spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import path from 'node:path'
@@ -42,7 +42,7 @@ export interface Machine {
   env: NodeJS.ProcessEnv
 }
 
-/** How to start a program, in the words of `execFile`. */
+/** How to start a program, in the words of `spawn`. */
 interface Start {
   file: string
   args: readonly string[]
@@ -101,41 +101,61 @@ export function startOf(claude: string, { env }: Machine): Start {
   }
 }
 
-/** Ends a stuck read, with the program that `cmd.exe` started for it. */
-function stop(child: ChildProcess, { isVerbatim }: Start, { env }: Machine) {
-  if (!isVerbatim) return child.kill('SIGKILL')
-  return execFile(
-    system32('taskkill.exe', env),
-    ['/pid', String(child.pid), '/t', '/f'],
-    { windowsHide: true },
-    () => child.kill('SIGKILL'),
-  )
+/** Ends a stuck read with everything it started, since `claude` can be a script. */
+function stop({ pid }: ChildProcess, { platform, env }: Machine): void {
+  if (pid === undefined) return
+  if (platform === 'win32') {
+    execFile(
+      system32('taskkill.exe', env),
+      ['/pid', String(pid), '/t', '/f'],
+      { windowsHide: true },
+      // Whatever it says, the read is over by now
+      () => {},
+    )
+    return
+  }
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // It ended by itself a moment ago
+  }
 }
 
 function run(
-  start: Start,
+  { file, args, isVerbatim }: Start,
   machine: Machine,
   patience: number,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(
-      start.file,
-      start.args,
-      {
-        // Anywhere else, a project's own settings would apply to the question
-        cwd: machine.home,
-        env: machine.env,
-        maxBuffer: 32 * 1024 * 1024,
-        windowsHide: true,
-        windowsVerbatimArguments: start.isVerbatim,
-      },
-      (error, stdout) => {
-        clearTimeout(timer)
-        if (error) reject(error)
-        else resolve(stdout)
-      },
-    )
-    const timer = setTimeout(() => stop(child, start, machine), patience)
+    const child = spawn(file, args, {
+      // Anywhere else, a project's own settings would apply to the question
+      cwd: machine.home,
+      env: machine.env,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      // A group of its own on macOS and Linux, which can be ended as one
+      detached: machine.platform !== 'win32',
+      windowsHide: true,
+      windowsVerbatimArguments: isVerbatim,
+    })
+    // Settled here, since a child left behind can keep the output open
+    const timer = setTimeout(() => {
+      reject(new Error('Claude Code took too long'))
+      child.stdout.destroy()
+      stop(child, machine)
+    }, patience)
+    let printed = ''
+    child.stdout.setEncoding('utf8').on('data', (text: string) => {
+      printed += text
+    })
+    child.on('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      if (code === 0) resolve(printed)
+      else reject(new Error(`Claude Code ended with ${code}`))
+    })
   })
 }
 
