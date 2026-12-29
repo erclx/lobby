@@ -16,7 +16,7 @@ Owns the GitHub Actions workflows, chiefly the one that gates a merge, being whi
 Holds `verify.yml`, the merge gate. A pull request targeting `main` starts it, and so do a merge to `main` and a manual run from the Actions tab. The synced stacks add other workflows beside it, and each file's `on:` block names what starts it.
 
 - Every job a pull request runs must pass before merge. On Linux that is Checks and Window Tests, which drives a packaged Lobby in a real VS Code. On macOS and Windows it is the unit tests alone.
-- `window-systems.yml` runs the window tests on macOS and Windows after a merge, on a manual run, and before a publish. A pull request skips them, since they are slower than on Linux. Each system has two machines.
+- `window-systems.yml` runs the window tests on macOS and Windows after a merge, on a manual run, and before a publish. They are slow, so a pull request skips them. Each system has two machines.
 - A merge that breaks only those window tests turns its commit on `main` red, so read that run after each merge
 - `publish.yml` sends one tested package to both stores and the GitHub release, once the window tests also pass on both at that tag. It starts by hand until the first release is out.
 - A new system takes one entry in the matrix of `verify.yml` for the unit tests, and one in `window-systems.yml` for the window tests

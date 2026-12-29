@@ -7,7 +7,7 @@ description: How a change is tested and photographed in a real VS Code window, a
 
 ## Overview
 
-Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work. It runs on macOS and Windows too, where the windows open on your screen.
+Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on hidden screens, so no window opens over your work. It runs on macOS and Windows too, where the windows open on your screen.
 
 The first run downloads VS Code, about 350 MB, into `~/.cache/vscode-test`. Later runs take a few seconds a test.
 
@@ -33,6 +33,7 @@ Holds what every way of opening Lobby shares, the localhost page included. A spe
 
 - `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
 - `window.ts` sets `USERPROFILE` to the made-up home, since Windows ignores `HOME`, and takes that folder by its true name, since Windows can give a short one such as `RUNNER~1`
+- `screen.ts` gives each part of a run its hidden screen on Linux, and stops the run when there is none
 - `situation.ts` names what the list can show, and builds the made-up home folder for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
 ### `test-results/`
@@ -42,8 +43,17 @@ Holds what a run leaves, and git ignores it. Each test gets a folder with its pi
 ## Gotchas
 
 - `xvfb-run` has to be installed on Linux.
-- Tests run one at a time. Two windows on one hidden screen take the keyboard from each other, which moves the focus outline in a picture.
 - Take the committed pictures on Linux or WSL, since fonts differ between systems and every picture would change.
+
+### Side by side
+
+Two tests on one screen take the keyboard from each other, so `playwright.config.ts` runs them side by side only where each part has a screen of its own.
+
+- On Linux a run splits into one part for each four processor cores, at most four. Several sessions can test at once.
+- macOS and Windows have one screen for everybody, and GitHub's machines have few cores. A run has one part there, and more machines share the work.
+- The committed pictures come from one part at a time, since nobody measured whether splitting moves them
+- On WSL, `Xvfb -displayfd` fails because `/tmp/.X11-unix` is read-only, so the screen comes from `xvfb-run -a`
+- On WSL, VS Code also connects to the desktop through Wayland, whatever `DISPLAY` says, until both Wayland variables are set
 
 ### Playwright and VS Code
 
