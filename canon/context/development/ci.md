@@ -19,7 +19,7 @@ Holds `verify.yml`, the merge gate. A pull request targeting `main` starts it, a
 - `window-systems.yml` runs the window tests on macOS and Windows after a merge, on a manual run, and before a publish. They are slow, so a pull request skips them. Each system has two machines.
 - A merge that breaks only those window tests turns its commit on `main` red, so read that run after each merge
 - `publish.yml` sends one tested package to both stores and the GitHub release, once the window tests also pass on both at that tag. It starts by hand until the first release is out.
-- A new system takes one entry in the matrix of `verify.yml` for the unit tests, and one in `window-systems.yml` for the window tests
+- A new system takes one entry in the matrix of `verify.yml` for the unit tests. In `window-systems.yml` it takes two, in the `system` list and under `include`.
 
 ## Gotchas
 

@@ -16,7 +16,8 @@ description: Prove a visible change with window tests, pictures, and a film, and
 ## Reviewing the code
 
 - As the code reviewer, run the window tests the change touches, and look at the pictures they leave. CI's full run on the same commit stands for the rest.
+- In that review, file no finding and write no waiver for missing pictures or a film, since both come at the final head.
 - Look once more at the final head, and open every changed picture under `e2e/evidence/`.
 - Say what the run showed and missed. Name changes needing a Mac window, which no pull request opens.
-- When `src/` changed and no picture moved, run `bun run screenshot` to confirm, then waive each uncaptured path with that reason.
-- For a change nobody can film, write a `Waived reel` line with the reason, or canon holds the pull request as `reel-unsettled`.
+- At the final head, when `src/` changed and no picture moved, run `bun run screenshot` to confirm, then waive each uncaptured path with that reason.
+- For a change nobody can film, write a `Waived reel` line there with the reason, or canon holds the pull request as `reel-unsettled`.
