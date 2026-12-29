@@ -7,7 +7,7 @@ description: How a change is tested and photographed in a real VS Code window, a
 
 ## Overview
 
-Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work.
+Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work. It runs on macOS too, where the windows open on your screen.
 
 The first run downloads VS Code, about 350 MB, into `~/.cache/vscode-test`. Later runs take a few seconds a test.
 
@@ -51,4 +51,5 @@ VS Code is an Electron app, which Playwright drives in ways a web page never mee
 - Playwright reads a badge only through its `::after` content, since VS Code draws the number in CSS.
 - A picture of one element lets go of the pointer, so a state that needs hovering is gone from it. Use the keyboard to reach that state.
 - Playwright calls its support for Electron apps experimental, so a new version of it can change how a window starts.
+- VS Code keeps its secrets in memory here. The made-up home has no keychain, and macOS would cover the window to ask about it, so no key would reach Lobby.
 - VS Code's own variables, such as `VSCODE_*`, tie a new window to the one the test ran from. The fixture drops them.

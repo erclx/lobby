@@ -27,6 +27,6 @@ description: Prove and review a visible change with window tests, a checklist, a
 ## Reviewing the code
 
 - As the code reviewer, run `bun run test:window` at the head yourself, and open every changed picture under `e2e/evidence/`.
-- Say in the review what you saw, and what the run did not cover, such as macOS.
-- When `src/` changed and no picture moved, run `bun run screenshot` to confirm it, then waive each uncaptured path with that reason.
+- Say what the run showed and missed. Name changes needing a Mac window, which no pull request opens.
+- When `src/` changed and no picture moved, run `bun run screenshot` to confirm, then waive each uncaptured path with that reason.
 - For a change nobody can film, write a `Waived reel` line with the reason, or canon holds the pull request as `reel-unsettled`.

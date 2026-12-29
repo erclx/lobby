@@ -26,5 +26,6 @@ Holds the Windows side, since VS Code runs there and Lobby runs in WSL. It start
 ## Gotchas
 
 - When a new WSL extension has no `COMMIT=$1` line in its start script, the command starts nothing and names the file. Without its own line, the copy would use your own server folder.
+- The copy keeps its secrets in memory, since its made-up home has no keychain and macOS would cover the window to ask about it
 - Updates are off in the copy, since an updated WSL extension would lose the added line
 - A hard kill of the script itself, `scripts/try.ts`, skips the clearing up. Close the window, then remove the `lobby-try-` folders from the temporary folders of Windows and WSL.

@@ -18,6 +18,17 @@ export const QUIET_SETTINGS = {
   'workbench.startupEditor': 'none',
 } as const
 
+/**
+ * Options that open VS Code with nothing in the way. A made-up home has no
+ * keychain, and macOS covers the window to ask for one unless secrets stay in memory.
+ */
+export const QUIET_ARGS = [
+  '--skip-welcome',
+  '--skip-release-notes',
+  '--disable-updates',
+  '--use-inmemory-secretstorage',
+] as const
+
 /** The pinned VS Code, for this machine's desktop unless a platform is named. */
 export function downloadVSCode(platform?: string): Promise<string> {
   return downloadAndUnzipVSCode({

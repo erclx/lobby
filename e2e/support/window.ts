@@ -17,6 +17,7 @@ import {
   cleanEnv,
   downloadVSCode,
   installLobby,
+  QUIET_ARGS,
   QUIET_SETTINGS,
 } from './vscode'
 
@@ -105,9 +106,7 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
     const args = [
       '--no-sandbox',
       '--disable-gpu',
-      '--skip-welcome',
-      '--skip-release-notes',
-      '--disable-updates',
+      ...QUIET_ARGS,
       `--user-data-dir=${user}`,
       `--extensions-dir=${extensions}`,
     ]

@@ -63,9 +63,9 @@ describe('situation', () => {
   })
 
   it.each([
-    ['a terminal on Linux', '-i', '$ exit'],
-    ['a terminal on macOS', '-il', '$ logout'],
-  ])('names nobody in %s, and keeps no history', async (_, flags, prompt) => {
+    ['a terminal on Linux', '-i', 'exit'],
+    ['a terminal on macOS', '-il', 'logout'],
+  ])('names nobody in %s, and keeps no history', async (_, flags, farewell) => {
     const { env } = await buildSituation('empty', home)
 
     const { stderr } = spawnSync(env.SHELL, [flags], {
@@ -74,7 +74,10 @@ describe('situation', () => {
       encoding: 'utf8',
     })
 
-    expect(stderr.trimEnd().split('\n').at(-1)).toBe(prompt)
+    // Bash on macOS prints every prompt on one line, and on Linux one a line
+    expect(stderr.trimEnd().split('\n').at(-1)).toMatch(
+      new RegExp(`^(\\$ )+${farewell}$`),
+    )
     expect(await readdir(home)).not.toContain('.bash_history')
   })
 
