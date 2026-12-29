@@ -12,7 +12,10 @@ import {
 } from 'node:fs/promises'
 import { uptime } from 'node:os'
 import path from 'node:path'
-import { setTimeout as pause } from 'node:timers/promises'
+import {
+  setImmediate as nextTurn,
+  setTimeout as pause,
+} from 'node:timers/promises'
 
 import {
   type Answer,
@@ -33,6 +36,9 @@ const HELD: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY']
 
 /** Long enough for a virus scanner, and short enough to wait for a save. */
 const HELD_MS = 1_000
+
+/** How long to try without a pause, which on Windows takes 15 ms or more. */
+const EAGER_MS = 100
 
 /** Looks before a list counts as missing, since Windows can hide a new one. */
 const LOOKS = IS_WINDOWS ? 5 : 1
@@ -90,17 +96,19 @@ function isHeld(error: unknown): boolean {
 
 /**
  * Tries again for a while when another program holds the file. Linux and macOS
- * let a file be replaced or removed while somebody reads it, and Windows does not.
+ * let a file be replaced or removed while somebody reads it, and Windows does
+ * not. Another window is done in a moment, and a virus scanner takes longer.
  */
 export async function patiently<T>(work: () => Promise<T>): Promise<T> {
-  const end = performance.now() + HELD_MS
+  const start = performance.now()
   for (;;) {
+    const waited = performance.now() - start
     try {
       return await work()
     } catch (error) {
-      if (!isHeld(error) || performance.now() > end) throw error
+      if (!isHeld(error) || waited > HELD_MS) throw error
     }
-    await pause(1 + Math.random() * 9)
+    await (waited < EAGER_MS ? nextTurn() : pause(1 + Math.random() * 9))
   }
 }
 

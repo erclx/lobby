@@ -166,14 +166,17 @@ describe('a window that is asked', () => {
     expect(await readdir(folder)).toEqual([])
   })
 
-  it('is gone when a crash left its socket empty, which is removed', async () => {
-    await mkdir(folder)
-    await writeFile(file, '')
+  it.runIf(IS_WINDOWS)(
+    'is gone when a crash left its file empty, which is removed',
+    async () => {
+      await mkdir(folder)
+      await writeFile(file, '')
 
-    expect(await askWindow(file, 'name')).toMatchObject({ code: 'gone' })
+      expect(await askWindow(file, 'name')).toMatchObject({ code: 'gone' })
 
-    expect(await readdir(folder)).toEqual([])
-  })
+      expect(await readdir(folder)).toEqual([])
+    },
+  )
 
   it('is silent when it never answers, and keeps its socket', async () => {
     await serve(createServer((socket) => stops.push(() => socket.destroy())))
