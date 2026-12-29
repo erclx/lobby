@@ -13,7 +13,8 @@ COMMIT=$1
 printf '%s\\n' "$COMMIT" "$HOME" "$VSCODE_AGENT_FOLDER"
 `
 
-describe('try on Windows', () => {
+// It looks at Windows from inside WSL, and never runs on Windows itself
+describe.skipIf(process.platform === 'win32')('try on Windows', () => {
   let windows: string
 
   beforeEach(async () => {

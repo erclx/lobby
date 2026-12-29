@@ -12,7 +12,10 @@ import {
 } from 'node:fs/promises'
 import { uptime } from 'node:os'
 import path from 'node:path'
-import { setTimeout as pause } from 'node:timers/promises'
+import {
+  setImmediate as nextTurn,
+  setTimeout as pause,
+} from 'node:timers/promises'
 
 import {
   type Answer,
@@ -25,6 +28,23 @@ import {
 
 const LIST_FILE = 'list.json'
 const LOCK_FILE = 'list.lock'
+
+const IS_WINDOWS = process.platform === 'win32'
+
+/** What Windows answers while another program has a file open. */
+const HELD: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY']
+
+/** Long enough for a virus scanner, and short enough to wait for a save. */
+const HELD_MS = 1_000
+
+/** How long to try without a pause, which on Windows takes 15 ms or more. */
+const EAGER_MS = 100
+
+/** How often to try to remove a lock that somebody else keeps open. */
+const RELEASE_MS = 250
+
+/** Looks before a list counts as missing, since Windows can hide a new one. */
+const LOOKS = IS_WINDOWS ? 5 : 1
 
 export const NEWER_LIST =
   'A newer Lobby saved this list. Update Lobby to change it.'
@@ -69,8 +89,30 @@ export function listFolder(env: NodeJS.ProcessEnv, home: string): string {
   )
 }
 
-function codeOf(error: unknown): unknown {
+export function codeOf(error: unknown): unknown {
   return error instanceof Error && 'code' in error ? error.code : undefined
+}
+
+function isHeld(error: unknown): boolean {
+  return IS_WINDOWS && HELD.includes(codeOf(error))
+}
+
+/**
+ * Tries again for a while when another program holds the file. Linux and macOS
+ * let a file be replaced or removed while somebody reads it, and Windows does
+ * not. Another window is done in a moment, and a virus scanner takes longer.
+ */
+export async function patiently<T>(work: () => Promise<T>): Promise<T> {
+  const start = performance.now()
+  for (;;) {
+    const waited = performance.now() - start
+    try {
+      return await work()
+    } catch (error) {
+      if (!isHeld(error) || waited > HELD_MS) throw error
+    }
+    await (waited < EAGER_MS ? nextTurn() : pause(1 + Math.random() * 9))
+  }
 }
 
 function isRunning(pid: number): boolean {
@@ -97,8 +139,35 @@ async function readDeadLock(lock: string): Promise<string | undefined> {
     const pid = Number.parseInt(text, 10)
     return pid > 0 && !isRunning(pid) ? text : undefined
   } catch (error) {
-    if (codeOf(error) === 'ENOENT') return undefined
+    if (codeOf(error) === 'ENOENT' || isHeld(error)) return undefined
     throw error
+  }
+}
+
+/** Removes a lock this program took, until it is gone or somebody else's. */
+async function keepReleasing(lock: string, own: string): Promise<void> {
+  for (;;) {
+    // A program that ends leaves a dead lock, so this need not keep it running
+    await pause(RELEASE_MS, undefined, { ref: false })
+    try {
+      if ((await readFile(lock, 'utf8')) === own) await rm(lock)
+      return
+    } catch (error) {
+      if (!isHeld(error)) return
+    }
+  }
+}
+
+/**
+ * Gives back a lock this program took. One that somebody else keeps open goes
+ * later, since the save is done and a lock left behind would stop the next.
+ */
+async function release(lock: string, own: string): Promise<void> {
+  try {
+    await patiently(() => rm(lock, { force: true }))
+  } catch (error) {
+    if (!isHeld(error)) throw error
+    void keepReleasing(lock, own)
   }
 }
 
@@ -107,22 +176,33 @@ async function readDeadLock(lock: string): Promise<string | undefined> {
  * replace a dead lock, and it looks again first, so a slow program never
  * removes the lock a faster one just took.
  */
-async function tryLock(lock: string, claim: string): Promise<boolean> {
+async function tryLock(
+  lock: string,
+  claim: string,
+  own: string,
+): Promise<boolean> {
   try {
     await link(claim, lock)
     return true
   } catch (error) {
+    // A removed lock stays in the way on Windows until its last reader is done
+    if (isHeld(error)) return false
     if (codeOf(error) !== 'EEXIST') throw error
   }
   const dead = await readDeadLock(lock)
   if (dead === undefined) return false
   const next = `${lock}.next`
-  if (!(await tryLock(next, claim))) return false
+  if (!(await tryLock(next, claim, own))) return false
   if ((await readDeadLock(lock)) === dead) {
-    await rename(next, lock)
-    return true
+    try {
+      await patiently(() => rename(next, lock))
+      return true
+    } catch (error) {
+      await release(next, own)
+      throw error
+    }
   }
-  await rm(next)
+  await release(next, own)
   return false
 }
 
@@ -133,12 +213,24 @@ export function createStore(
   const file = path.join(folder, LIST_FILE)
   const lock = path.join(folder, LOCK_FILE)
 
+  async function readText(looks = LOOKS): Promise<string | undefined> {
+    try {
+      return await patiently(() => readFile(file, 'utf8'))
+    } catch (error) {
+      if (codeOf(error) !== 'ENOENT') throw error
+    }
+    if (looks <= 1) return undefined
+    await pause(5)
+    return readText(looks - 1)
+  }
+
   async function read(): Promise<SavedList> {
     let value: unknown
     try {
-      value = JSON.parse(await readFile(file, 'utf8'))
+      const text = await readText()
+      if (text === undefined) return { list: NEW_LIST, isNewer: false }
+      value = JSON.parse(text)
     } catch (error) {
-      if (codeOf(error) === 'ENOENT') return { list: NEW_LIST, isNewer: false }
       throw new ListError('unreadable', `Lobby cannot read ${file}.`, {
         cause: error,
       })
@@ -154,9 +246,9 @@ export function createStore(
     throw new ListError('unreadable', `Lobby cannot read ${file}.`)
   }
 
-  async function waitForLock(claim: string): Promise<void> {
+  async function waitForLock(claim: string, own: string): Promise<void> {
     const end = performance.now() + patience
-    while (!(await tryLock(lock, claim))) {
+    while (!(await tryLock(lock, claim, own))) {
       if (performance.now() > end) {
         throw new ListError(
           'busy',
@@ -170,18 +262,20 @@ export function createStore(
   async function whileLocked<T>(work: () => Promise<T>): Promise<T> {
     const id = randomUUID()
     const claim = `${lock}.${id}`
+    const own = `${process.pid} ${id}`
     try {
       await mkdir(folder, { recursive: true })
-      await writeFile(claim, `${process.pid} ${id}`)
+      await writeFile(claim, own)
       try {
-        await waitForLock(claim)
+        await waitForLock(claim, own)
       } finally {
-        await rm(claim, { force: true })
+        // One left behind does no harm, and failing here would keep the lock
+        await patiently(() => rm(claim, { force: true })).catch(() => {})
       }
       try {
         return await work()
       } finally {
-        await rm(lock, { force: true })
+        await release(lock, own)
       }
     } catch (error) {
       if (codeOf(error) === undefined || error instanceof ListError) throw error
@@ -194,13 +288,14 @@ export function createStore(
   /** Call it with the lock held, since every save uses the same second file. */
   async function write(list: ProjectList): Promise<void> {
     const next = `${file}.next`
-    await writeFile(next, `${JSON.stringify(list, null, 2)}\n`, { flush: true })
-    await rename(next, file)
+    const text = `${JSON.stringify(list, null, 2)}\n`
+    await patiently(() => writeFile(next, text, { flush: true }))
+    await patiently(() => rename(next, file))
   }
 
   async function exists(): Promise<boolean> {
     try {
-      await access(file)
+      await patiently(() => access(file))
       return true
     } catch (error) {
       if (codeOf(error) === 'ENOENT') return false

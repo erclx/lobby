@@ -7,7 +7,7 @@ description: How a change is tested and photographed in a real VS Code window, a
 
 ## Overview
 
-Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work. It runs on macOS too, where the windows open on your screen.
+Owns the tests that drive a real VS Code. `bun run test:window` packages the extension, installs that package into a VS Code with settings of its own, and presses keys in it. On Linux it runs on a hidden screen, so no window opens over your work. It runs on macOS and Windows too, where the windows open on your screen.
 
 The first run downloads VS Code, about 350 MB, into `~/.cache/vscode-test`. Later runs take a few seconds a test.
 
@@ -32,6 +32,7 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, and a file to start in with `test.use`.
 
 - `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
+- `window.ts` sets `USERPROFILE` to the made-up home, since Windows ignores `HOME`, and takes that folder by its true name, since Windows can give a short one such as `RUNNER~1`
 - `situation.ts` names what the list can show, and builds the made-up home folder for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
 ### `test-results/`

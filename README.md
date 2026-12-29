@@ -22,7 +22,7 @@ Switch between your VS Code projects, and see where Claude Code is waiting.
 - **Stay on the keyboard:** move through the list with Vim keys, and change any of them
 - **Let Claude help:** a `lobby` command does everything you can do
 
-It targets VS Code on Windows with WSL first, then macOS. Removing a project from the list never touches its files.
+It targets VS Code on Windows with WSL first, then macOS, then Windows on its own. Removing a project from the list never touches its files.
 
 ## Try it
 

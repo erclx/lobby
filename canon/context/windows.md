@@ -16,9 +16,9 @@ Owns what is open and how you get there. VS Code tells an extension nothing abou
 Holds the socket each window listens on, the roster that asks them all, and the switch itself. The first two know nothing of VS Code, so another program can use them.
 
 - A window listens on `windows/<process number>.sock` in the list folder, which only you can open. It gets that name once it listens, so a socket that refuses belongs to a dead window and is removed.
+- On Windows the `.sock` file holds the name of a pipe, since no socket file opens there. Others on the computer can open the pipe, and only you or an administrator can ask it anything.
 - A question is one line of JSON, `{"ask":"folders"}`, and so is the answer. A window answers `unknown` to a question it does not know, so an older Lobby and a newer one can talk.
-- A window has half a second to answer. A slow one keeps the state it last had, and one that never answered is asked again until it does.
-- Two things wait for every answer, the first drawing of the list and a click on a project that reads `closed`
+- A window has half a second to answer, which the first drawing of the list and a click on a `closed` project wait for. A slow one keeps its last state, and one that never answered is asked again.
 - Going back opens the address the window gave, since VS Code returns to a window only by the exact folder or workspace file it was opened with. A project that opens has 20 seconds to answer.
 
 ## Gotchas

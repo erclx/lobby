@@ -1,7 +1,10 @@
-import { execFile } from 'node:child_process'
+import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import {
+  chmod,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
@@ -10,6 +13,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
 import { build } from 'esbuild'
@@ -32,13 +36,52 @@ const run = promisify(execFile)
 const addAlpha = (list: ProjectList) =>
   addProject(list, '/made-up/alpha', 'one', (folder) => folder)
 
+/**
+ * Lets nobody make a file in a folder, the person who runs this included.
+ * `S-1-1-0` is everybody, in every language of Windows. Git Bash started by an
+ * administrator writes past it, and PowerShell does not.
+ */
+async function closeFolder(folder: string): Promise<void> {
+  if (process.platform === 'win32') {
+    await run('icacls', [folder, '/deny', '*S-1-1-0:(WD,AD)'])
+  } else {
+    await chmod(folder, 0o500)
+  }
+}
+
+/** Opens a file for 3 seconds in a way that lets nobody remove it. */
+function holdOpen(file: string): ChildProcess {
+  const marker = `${file}.open`
+  const holder = spawn('powershell', [
+    '-NoProfile',
+    '-Command',
+    `$held = [IO.File]::Open('${file}', 'Open', 'Read', 'ReadWrite'); New-Item '${marker}'; Start-Sleep 3; Remove-Item '${marker}'`,
+  ])
+  // A rule cannot wait, and the lock is there only while one runs
+  while (!existsSync(marker)) continue
+  return holder
+}
+
+/** Reads the list again and again, and returns how long it was each time. */
+async function readUntil(
+  isDone: () => boolean,
+  folder: string,
+): Promise<number[]> {
+  const store = createStore(folder)
+  const lengths: number[] = []
+  while (!isDone()) {
+    lengths.push((await store.read()).list.projects.length)
+  }
+  return lengths
+}
+
 describe('where the list is kept', () => {
   it.each([
-    ['the config folder', {}, '/home/sam/.config/lobby'],
+    ['the config folder', {}, path.join('/home/sam/.config/lobby')],
     [
       'the config folder the system names',
       { XDG_CONFIG_HOME: '/etc/sam' },
-      '/etc/sam/lobby',
+      path.join('/etc/sam/lobby'),
     ],
     [
       'the folder Lobby is told, over both',
@@ -48,7 +91,7 @@ describe('where the list is kept', () => {
     [
       'the config folder when the variables are empty',
       { XDG_CONFIG_HOME: '', LOBBY_HOME: '' },
-      '/home/sam/.config/lobby',
+      path.join('/home/sam/.config/lobby'),
     ],
   ])('is %s', (_name, env, folder) => {
     expect(listFolder(env, '/home/sam')).toBe(folder)
@@ -191,6 +234,19 @@ describe('the list file', () => {
     })
   })
 
+  it('says so at once when nobody may write to its folder', async () => {
+    const closed = path.join(folder, 'closed')
+    await mkdir(closed)
+    await closeFolder(closed)
+
+    const store = createStore(closed, { patience: 50 })
+
+    // Taken for a held lock, it would wait and then say `busy`
+    await expect(store.change(addAlpha)).rejects.toMatchObject({
+      code: 'unwritable',
+    })
+  })
+
   it('tells a window when another one changed it', async () => {
     const heard = vi.fn()
     const store = createStore(folder)
@@ -212,6 +268,76 @@ describe('the list file', () => {
     const { list } = await createStore(folder).read()
     expect(new Set(list.projects.map((project) => project.path)).size).toBe(100)
   }, 30_000)
+
+  it('refuses no save and never looks empty while others read it', async () => {
+    await createStore(folder).change(addAlpha)
+    let isSaved = false
+    const saving = run(process.execPath, [saver, folder, 'bravo', '150'])
+
+    const [lengths] = await Promise.all([
+      Promise.all([1, 2, 3].map(() => readUntil(() => isSaved, folder))),
+      saving.finally(() => (isSaved = true)),
+    ])
+
+    expect(Math.min(...lengths.map((seen) => seen.length))).toBeGreaterThan(0)
+    expect(lengths.flat().filter((length) => length < 1)).toEqual([])
+    const { list } = await createStore(folder).read()
+    expect(list.projects).toHaveLength(151)
+  }, 30_000)
+
+  it.runIf(process.platform === 'win32')(
+    'waits for a program that has it open, and says so when it never ends',
+    async () => {
+      const store = createStore(folder)
+      await store.change(addAlpha)
+      const text = await readFile(file, 'utf8')
+      const addBravo = (list: ProjectList) =>
+        addProject(list, '/made-up/bravo', 'two', (project) => project)
+      const holder = await open(file)
+
+      await expect(store.change(addBravo)).rejects.toMatchObject({
+        code: 'unwritable',
+      })
+      expect(await readFile(file, 'utf8')).toBe(text)
+
+      const saving = store.change(addBravo)
+      await pause(300)
+      await holder.close()
+      expect(await saving).toMatchObject({ changed: true })
+    },
+  )
+
+  describe.runIf(process.platform === 'win32')(
+    'with its lock held open',
+    () => {
+      it('is saved, and can be saved again after', async () => {
+        const store = createStore(folder)
+        let holder: ChildProcess | undefined
+
+        const { changed } = await store.change((list) => {
+          holder = holdOpen(path.join(folder, 'list.lock'))
+          return addAlpha(list)
+        })
+
+        expect(changed).toBe(true)
+        expect(holder?.exitCode).toBeNull()
+        expect((await store.change(addAlpha)).changed).toBe(false)
+      }, 30_000)
+
+      it('can be taken over from a crashed program once it is free', async () => {
+        await run(process.execPath, [saver, folder, 'gone', 'crash'])
+        const store = createStore(folder)
+        holdOpen(path.join(folder, 'list.lock'))
+
+        await expect(store.change(addAlpha)).rejects.toMatchObject({
+          code: 'unwritable',
+        })
+
+        await vi.waitFor(() => store.change(addAlpha), 15_000)
+        expect((await store.read()).list.projects).toHaveLength(1)
+      }, 30_000)
+    },
+  )
 
   it('loses nothing when several take over from a crashed program', async () => {
     await run(process.execPath, [saver, folder, 'gone', 'crash'])

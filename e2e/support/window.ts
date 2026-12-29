@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -84,9 +84,17 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
   file: [undefined, { option: true }],
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
   home: async ({}, use) => {
-    const home = await mkdtemp(path.join(tmpdir(), 'lobby-'))
+    // Windows can give the short name of a folder, and VS Code shows the true one
+    const temporary = await realpath(tmpdir())
+    const home = await mkdtemp(path.join(temporary, 'lobby-'))
     await use(home)
-    await rm(home, { recursive: true, force: true })
+    // Windows holds a file for a moment after the program that had it ends
+    await rm(home, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    })
   },
   desktop: async (
     { theme, situation, trusted, file, vscode, home },
@@ -121,7 +129,8 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
 
     const files = file ? [path.join(stage.project, file)] : []
     await Promise.all(files.map((name) => writeFile(name, '')))
-    const env = { ...cleanEnv(), ...stage.env }
+    // Windows finds the home folder by `USERPROFILE`, and ignores `HOME`
+    const env = { ...cleanEnv(), ...stage.env, USERPROFILE: home }
     const args = [
       '--no-sandbox',
       '--disable-gpu',

@@ -9,7 +9,7 @@ description: The list file every window shares, how a save takes the lock, LOBBY
 
 Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. What VS Code allows a row or a section to do is in `canon/context/extension.md`, and where `here` and `closed` come from is in `canon/context/windows.md`.
 
-The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when that is set. `LOBBY_HOME` names another folder and wins over both, which is how a test copy stays away from the real list.
+The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when that is set. `LOBBY_HOME` names another folder and wins over both, which is how a test copy stays away from the real list. Windows and WSL on one machine have a home folder each, so each keeps its own list.
 
 ## Layout
 
@@ -39,6 +39,7 @@ Holds a small program the tests start several times over, since only separate pr
 ## Gotchas
 
 - Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
-- Two rows can lead to one folder through a link. `realFolder` decides whether a folder is already listed, and a row's exact path decides which row to take off, put back, or give an icon.
+- Two rows can lead to one folder, through a link or a drive spelled `c:` and `C:`. `realFolder` decides whether a folder is listed, and a row's exact path which row to take off, put back, or change.
+- Windows refuses to replace or remove a file another program has open, so a save tries again for about a second. A lock that cannot be taken for that reason counts as held.
 - VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
 - `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search

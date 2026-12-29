@@ -37,6 +37,11 @@ async function pickImage(window: Page, file: string): Promise<void> {
   await button.click()
 }
 
+/** A file's path as VS Code saves it, which writes a Windows drive small. */
+function asSaved(file: string): string {
+  return file.replace(/^[A-Z]:/, (drive) => drive.toLowerCase())
+}
+
 async function savedIcons(home: string): Promise<unknown[]> {
   const text = await readFile(path.join(home, 'lobby/list.json'), 'utf8')
   return JSON.parse(text).projects.map(({ icon }: { icon?: unknown }) => icon)
@@ -126,7 +131,10 @@ test.describe('project icons', () => {
       'background-image',
       /sun\.svg/,
     )
-    expect((await savedIcons(home))[2]).toEqual({ dark, light })
+    expect((await savedIcons(home))[2]).toEqual({
+      dark: asSaved(dark),
+      light: asSaved(light),
+    })
   })
 
   test('an icon from a missing image is plain, says so, and comes back', async ({
@@ -137,7 +145,7 @@ test.describe('project icons', () => {
     const delta = projectRow(window, 'delta')
     await expect(iconOf(window, 'delta')).toHaveClass(/codicon-window/)
     await expect(delta).toHaveAccessibleName(
-      /image not found at ~\/pictures\/gone\.svg/,
+      /image not found at ~[\\/]pictures[\\/]gone\.svg/,
     )
     await delta.hover()
     await expect(window.locator('.monaco-hover')).toContainText(

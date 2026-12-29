@@ -1,10 +1,13 @@
 import { realpathSync, type Stats } from 'node:fs'
 import { stat } from 'node:fs/promises'
 
-/** Follows links to the folder itself. A missing folder keeps its own path. */
+/**
+ * Follows links to the folder itself, spelled the way the disk has it, since
+ * Windows takes `c:\` and `C:\` for one. A missing folder keeps its own path.
+ */
 export function realFolder(folder: string): string {
   try {
-    return realpathSync(folder)
+    return realpathSync.native(folder)
   } catch {
     return folder
   }

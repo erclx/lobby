@@ -17,7 +17,8 @@ function isRunning(pid: number): boolean {
   }
 }
 
-describe('dev parent', () => {
+// `bun run dev` needs a Linux shell, which on Windows is WSL's
+describe.skipIf(process.platform === 'win32')('dev parent', () => {
   let parent: ChildProcessByStdio<null, Readable, null>
   let pid: number | undefined
 

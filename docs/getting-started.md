@@ -10,7 +10,14 @@ description: Install Lobby, find its section, and add your first projects
 
 ## Install it
 
-From the VS Code Marketplace, from Open VSX, or from a file on a GitHub release. On Windows with WSL, which side it installs on.
+From the VS Code Marketplace, from Open VSX, or from a file on a GitHub release.
+
+On Windows, Lobby goes where your projects are.
+
+- **With WSL:** install it from a window that is connected to WSL, and it runs inside WSL
+- **Without WSL:** install it from any window, and it runs on Windows
+
+If you do both, install it on each side. Each side then has [a list of its own](settings.md#where-your-list-is-kept).
 
 ## Find the section
 

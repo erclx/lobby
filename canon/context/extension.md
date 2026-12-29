@@ -7,7 +7,7 @@ description: What runs inside VS Code, what the lobby command is, and the VS Cod
 
 ## Overview
 
-Owns the code that ships, being the extension VS Code loads and the `lobby` command beside it. Both are built into one package, so they are always the same version. The extension runs where the project is, in WSL on Windows, since the repositories and Claude Code are there.
+Owns the code that ships, being the extension VS Code loads and the `lobby` command beside it. Both are built into one package, so they are always the same version. The extension runs where the project is, in WSL or on Windows itself, since the repositories and Claude Code are there.
 
 ### Where to look up the VS Code API
 
