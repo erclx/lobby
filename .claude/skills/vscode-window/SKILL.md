@@ -10,7 +10,8 @@ A change that reads right in the code can still act wrong in VS Code, such as a 
 ## Steps
 
 1. Name what a person should see or be able to do after the change, in one sentence. That sentence is the test's name.
-2. For a change new to you, run `bun run dev` and click around the page it prints with `canon browser`, to see what to prove. Going back to an open project and lining up work in the test alone.
+2. For a change new to you, run `bun run dev` and click around the page it prints with `canon browser`, to see what to prove.
+   - A person tries what a browser cannot show, such as going back to an open project, with `bun run try` on their desktop.
 3. Write the test in the `e2e/` spec for that part of the product, importing `test` from `e2e/support/window.ts`. It hands over a VS Code window with Lobby installed.
 4. Act with `window.keyboard` and `window.mouse`, and find a row by its role and name.
 5. Assert what changed on screen, then take a picture into `testInfo.outputPath()`.
