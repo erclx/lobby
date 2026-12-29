@@ -6,6 +6,7 @@ import {
   pointProject,
   type ProjectList,
   removeProject,
+  setIcon,
   tellApart,
   undoChange,
 } from './projects'
@@ -281,6 +282,78 @@ describe('undo', () => {
 
     expect(list.undo).toHaveLength(20)
     expect(list.undo[0]).toMatchObject({ path: '/made-up/1' })
+  })
+})
+
+describe('changing an icon', () => {
+  const rocket = { name: 'rocket', color: 'blue' } as const
+  const star = { name: 'star-full' } as const
+
+  it('gives it to the row picked, and to no other row of the same folder', () => {
+    const { list, says } = setIcon(listOf(ALPHA, BRAVO), BRAVO, rocket, 'one')
+
+    expect(list.projects).toEqual([
+      { path: ALPHA },
+      { path: BRAVO, icon: rocket },
+    ])
+    expect(says).toBe('Changed the icon of bravo.')
+  })
+
+  it('goes back to the plain one, and keeps what else the project holds', () => {
+    const before = {
+      ...NEW_LIST,
+      projects: [{ path: ALPHA, icon: rocket, group: 'Work' }],
+    }
+
+    const { list } = setIcon(before, ALPHA, undefined, 'one')
+
+    expect(list.projects).toEqual([{ path: ALPHA, group: 'Work' }])
+  })
+
+  it.each([
+    ['the icon it has', { ...rocket }, 'alpha already has that icon.'],
+    ['the plain one twice', undefined, 'alpha already has the plain icon.'],
+  ])('changes nothing for %s', (_name, icon, text) => {
+    const before = { ...NEW_LIST, projects: [{ path: ALPHA, icon }] }
+
+    const { list, says } = setIcon(before, ALPHA, icon, 'one')
+
+    expect(list).toBe(before)
+    expect(says).toBe(text)
+  })
+
+  it('changes nothing for a project another window took off', () => {
+    const before = listOf(ALPHA)
+
+    const { list, says } = setIcon(before, BRAVO, rocket, 'one')
+
+    expect(list).toBe(before)
+    expect(says).toBe('The list has no project at /made-up/bravo.')
+  })
+
+  it.each([
+    ['none', {}],
+    ['another', { icon: star }],
+    ['one a newer Lobby saved', { icon: { emoji: 'rocket' } }],
+  ])('is undone to %s', (_name, had) => {
+    const before = { ...NEW_LIST, projects: [{ path: ALPHA, ...had }] }
+    const changed = setIcon(before, ALPHA, rocket, 'one').list
+
+    const { list, says } = undoChange(changed, asIs)
+
+    expect(list.projects).toEqual(before.projects)
+    expect(list.undo).toEqual([])
+    expect(says).toBe('Undid changing the icon of alpha.')
+  })
+
+  it('is not undone on another project once the folder was found elsewhere', () => {
+    const changed = setIcon(listOf(ALPHA, BRAVO), ALPHA, rocket, 'one').list
+    const moved = pointProject(changed, ALPHA, DELTA, 'two', asIs).list
+
+    const { list, says } = undoChange(moved, asIs, 'one')
+
+    expect(list.projects).toEqual(moved.projects)
+    expect(says).toBe('The list has no project at /made-up/alpha.')
   })
 })
 

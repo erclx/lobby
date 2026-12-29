@@ -1,9 +1,14 @@
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+
+import type { Icon } from './icon'
 
 /** One project. Fields a newer Lobby saved stay in it untouched. */
 export interface Project {
   /** The full path of its folder, as the person chose it. */
   readonly path: string
+  /** An `Icon`, or whatever a newer Lobby saved in its place. */
+  readonly icon?: unknown
   readonly [field: string]: unknown
 }
 
@@ -29,6 +34,7 @@ type Change =
   | { id: string; did: 'add'; path: string }
   | { id: string; did: 'remove'; project: Project; above: readonly string[] }
   | { id: string; did: 'find'; from: string; to: string }
+  | { id: string; did: 'icon'; path: string; before?: unknown }
 
 /** The newest list file this Lobby can write. */
 export const LIST_VERSION = 1
@@ -66,7 +72,9 @@ export function isProjectList(value: unknown): value is ProjectList {
 
 function isChange(value: unknown): value is Change {
   if (!isRecord(value) || typeof value.id !== 'string') return false
-  if (value.did === 'add') return typeof value.path === 'string'
+  if (value.did === 'add' || value.did === 'icon') {
+    return typeof value.path === 'string'
+  }
   if (value.did === 'remove') {
     return isProject(value.project) && Array.isArray(value.above)
   }
@@ -143,16 +151,28 @@ export function addProject(
   }
 }
 
+/**
+ * The project a folder means. Two rows can lead to one folder, so the row's
+ * own path comes first.
+ */
+export function findProject(
+  { projects }: ProjectList,
+  folder: string,
+  real: RealFolder,
+): Project | undefined {
+  return (
+    projects.find(({ path }) => path === folder) ??
+    projects.find(({ path }) => real(path) === real(folder))
+  )
+}
+
 export function removeProject(
   list: ProjectList,
   folder: string,
   id: string,
   real: RealFolder,
 ): Answer {
-  // Two rows can lead to one folder, so the row's own path comes first
-  const project =
-    list.projects.find(({ path }) => path === folder) ??
-    list.projects.find(({ path }) => real(path) === real(folder))
+  const project = findProject(list, folder, real)
   if (!project) {
     return { list, says: `${projectName(folder)} is already off the list.` }
   }
@@ -220,6 +240,48 @@ export function pointProject(
   }
 }
 
+function withIcon(
+  projects: readonly Project[],
+  folder: string,
+  icon: unknown,
+): Project[] {
+  return projects.map((project) => {
+    if (project.path !== folder) return project
+    const { icon: _old, ...rest } = project
+    return icon === undefined ? rest : { ...rest, icon }
+  })
+}
+
+function notAt(folder: string): string {
+  return `The list has no project at ${folder}.`
+}
+
+/** Gives the project at exactly this path an icon, or without one the plain. */
+export function setIcon(
+  list: ProjectList,
+  folder: string,
+  icon: Icon | undefined,
+  id: string,
+): Answer {
+  const project = list.projects.find(({ path }) => path === folder)
+  if (!project) return { list, says: notAt(folder) }
+  const name = projectName(folder)
+  const before = project.icon
+  if (isDeepStrictEqual(before, icon)) {
+    const which = icon ? 'that icon' : 'the plain icon'
+    return { list, says: `${name} already has ${which}.` }
+  }
+  return {
+    list: remember(list, withIcon(list.projects, folder, icon), {
+      id,
+      did: 'icon',
+      path: folder,
+      ...(before !== undefined && { before }),
+    }),
+    says: `Changed the icon of ${name}.`,
+  }
+}
+
 function putBack(
   projects: readonly Project[],
   project: Project,
@@ -249,6 +311,16 @@ function takeBack(list: ProjectList, change: Change, real: RealFolder): Answer {
     return {
       list: { ...list, projects: putBack(list.projects, project, above) },
       says: `Undid taking ${name} off the list.`,
+    }
+  }
+  if (change.did === 'icon') {
+    const { path: folder, before } = change
+    if (!list.projects.some(({ path }) => path === folder)) {
+      return { list, says: notAt(folder) }
+    }
+    return {
+      list: { ...list, projects: withIcon(list.projects, folder, before) },
+      says: `Undid changing the icon of ${projectName(folder)}.`,
     }
   }
   const { from, to } = change
