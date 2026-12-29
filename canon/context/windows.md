@@ -33,8 +33,10 @@ Holds the socket each window listens on, the roster that asks them all, the swit
 
 Windows gives a window's title and place, and nothing that says which project it holds.
 
-- A window counts when one whole part of its title is the name its own Lobby gave, which ends in `[WSL: <distro>]` from WSL. The last such name wins, since a file comes first and can share one.
-- A floating editor has its project's name in the title too, so it moves to the center with the rest
+- A window counts when one whole part of its title is the name its own Lobby gave, which ends in `[WSL: <distro>]` from WSL
+- A file or a profile can share a project's name, so a title that can also mean an open project off the list leaves its window alone, and Lobby names it
 - Windows counts an invisible border of about 7 pixels into a window's size, so `desktop.ps1` aims by the frame a person sees
+- An editor in a window of its own has its project's name in the title too, so it moves with the rest
 - PowerShell starts only from WSL or Windows itself. A window test on Linux and a page on localhost run Lobby in neither, so they never reach your desktop.
-- The script goes to PowerShell in its arguments, where Windows allows 32,767 characters. It takes about 22,000 encoded, so a much longer one has to go another way.
+
+The script goes to PowerShell in its arguments, where Windows allows 32,767 characters. It takes about 24,000 encoded, so a much longer one has to go another way.
