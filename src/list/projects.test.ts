@@ -55,7 +55,12 @@ describe('adding', () => {
 
 describe('taking off', () => {
   it('leaves the other projects in their order', () => {
-    const { list } = removeProject(listOf(ALPHA, BRAVO, CHARLIE), BRAVO, 'one')
+    const { list } = removeProject(
+      listOf(ALPHA, BRAVO, CHARLIE),
+      BRAVO,
+      'one',
+      asIs,
+    )
 
     expect(foldersOf(list)).toEqual([ALPHA, CHARLIE])
   })
@@ -63,10 +68,26 @@ describe('taking off', () => {
   it('changes nothing for a project another window took off', () => {
     const before = listOf(ALPHA)
 
-    const { list, says } = removeProject(before, BRAVO, 'one')
+    const { list, says } = removeProject(before, BRAVO, 'one', asIs)
 
     expect(list).toBe(before)
     expect(says).toBe('bravo is already off the list.')
+  })
+})
+
+describe('taking off a project opened through a link', () => {
+  it('finds it by the folder itself', () => {
+    const real = (folder: string): string =>
+      folder === '/made-up/link' ? ALPHA : folder
+
+    const { list } = removeProject(
+      listOf(ALPHA, BRAVO),
+      '/made-up/link',
+      'one',
+      real,
+    )
+
+    expect(foldersOf(list)).toEqual([BRAVO])
   })
 })
 
@@ -109,7 +130,7 @@ describe('undo', () => {
       ...NEW_LIST,
       projects: [{ path: ALPHA }, { path: BRAVO, icon: 'flask' }],
     }
-    const taken = removeProject(before, BRAVO, 'one').list
+    const taken = removeProject(before, BRAVO, 'one', asIs).list
     const more = addProject(taken, CHARLIE, 'two', asIs).list
 
     const { list, says } = undoChange(more, asIs, 'one')
@@ -124,8 +145,8 @@ describe('undo', () => {
 
   it('finds the place again when the project above it is gone too', () => {
     const start = listOf(ALPHA, BRAVO, CHARLIE, DELTA)
-    const taken = removeProject(start, CHARLIE, 'one').list
-    const more = removeProject(taken, BRAVO, 'two').list
+    const taken = removeProject(start, CHARLIE, 'one', asIs).list
+    const more = removeProject(taken, BRAVO, 'two', asIs).list
 
     const { list } = undoChange(more, asIs, 'one')
 
@@ -133,7 +154,7 @@ describe('undo', () => {
   })
 
   it('puts the first project back on top', () => {
-    const taken = removeProject(listOf(ALPHA, BRAVO), ALPHA, 'one').list
+    const taken = removeProject(listOf(ALPHA, BRAVO), ALPHA, 'one', asIs).list
 
     const { list } = undoChange(taken, asIs)
 
@@ -141,7 +162,7 @@ describe('undo', () => {
   })
 
   it('doubles nothing when the project was added back by hand', () => {
-    const taken = removeProject(listOf(ALPHA, BRAVO), ALPHA, 'one').list
+    const taken = removeProject(listOf(ALPHA, BRAVO), ALPHA, 'one', asIs).list
     const back = addProject(taken, ALPHA, 'two', asIs).list
 
     const { list, says } = undoChange(back, asIs, 'one')

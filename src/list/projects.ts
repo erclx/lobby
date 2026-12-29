@@ -147,15 +147,18 @@ export function removeProject(
   list: ProjectList,
   folder: string,
   id: string,
+  real: RealFolder,
 ): Answer {
-  const name = projectName(folder)
-  const index = list.projects.findIndex(({ path }) => path === folder)
+  const wanted = real(folder)
+  const index = list.projects.findIndex(({ path }) => real(path) === wanted)
   const project = list.projects[index]
-  if (!project) return { list, says: `${name} is already off the list.` }
+  if (!project) {
+    return { list, says: `${projectName(folder)} is already off the list.` }
+  }
   return {
     list: remember(
       list,
-      list.projects.filter(({ path }) => path !== folder),
+      list.projects.filter(({ path }) => real(path) !== wanted),
       {
         id,
         did: 'remove',
@@ -163,7 +166,7 @@ export function removeProject(
         above: list.projects.slice(0, index).map(({ path }) => path),
       },
     ),
-    says: `${name} is off the list. Its files are untouched.`,
+    says: `${projectName(project.path)} is off the list. Its files are untouched.`,
   }
 }
 
