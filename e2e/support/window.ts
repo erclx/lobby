@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import {
   _electron,
   type ElectronApplication,
+  expect,
   type Page,
   test as base,
 } from '@playwright/test'
@@ -30,10 +31,28 @@ const THEMES = {
   light: 'Default Light Modern',
 } as const satisfies Record<Theme, string>
 
-/** A running VS Code, and how to ask it for one more window. */
-interface Desktop {
+/** A running VS Code, and how to open and find its windows. */
+export interface Desktop {
   app: ElectronApplication
-  openWindow: (folder: string) => Promise<Page>
+  /** Opens a folder, a workspace file, or several folders in one window. */
+  openWindow: (...paths: readonly string[]) => Promise<Page>
+  /** The window of a project, by name, once there is one. */
+  windowOf: (name: string) => Promise<Page>
+  /** The title of the window that has the keyboard. */
+  front: () => Promise<string>
+  /** Gives a window the keyboard, as clicking it on a desktop does. */
+  bringForward: (window: Page) => Promise<void>
+}
+
+/** Finds a window by the project in its title, such as `notes.md - alpha`. */
+async function findWindow(
+  app: ElectronApplication,
+  name: string,
+): Promise<Page | undefined> {
+  const titled = await Promise.all(
+    app.windows().map(async (page) => ({ page, title: await page.title() })),
+  )
+  return titled.find(({ title }) => title.split(' - ').includes(name))?.page
 }
 
 interface WindowFixtures {
@@ -123,14 +142,32 @@ export const test = base.extend<WindowFixtures, { vscode: string }>({
       await use({
         app,
         // A second start with the same folders hands over to the first and ends
-        openWindow: async (folder) => {
+        openWindow: async (...paths) => {
           const [page] = await Promise.all([
             app.waitForEvent('window'),
-            promisify(execFile)(vscode, [...args, '--new-window', folder], {
+            promisify(execFile)(vscode, [...args, '--new-window', ...paths], {
               env,
             }),
           ])
           return page
+        },
+        windowOf: async (name) => {
+          let found: Page | undefined
+          await expect(async () => {
+            found = await findWindow(app, name)
+            expect(found, `a window of ${name}`).toBeDefined()
+          }).toPass({ timeout: 20_000 })
+          if (!found) throw new Error(`No window of ${name}`)
+          return found
+        },
+        front: () =>
+          app.evaluate(
+            ({ BrowserWindow }) =>
+              BrowserWindow.getFocusedWindow()?.getTitle() ?? '',
+          ),
+        bringForward: async (page) => {
+          const target = await app.browserWindow(page)
+          await target.evaluate((browserWindow) => browserWindow.focus())
         },
       })
     } finally {

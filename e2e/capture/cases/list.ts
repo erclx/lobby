@@ -1,6 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 
-import { goToRow, projectNames } from '../../support/lobby'
+import {
+  goToRow,
+  openAndLose,
+  projectNames,
+  projectRow,
+} from '../../support/lobby'
 import type { CaptureCase } from '../capture-case'
 
 function showRows(...names: readonly string[]) {
@@ -15,6 +20,16 @@ export const LIST_CASES: readonly CaptureCase[] = [
     name: 'projects',
     situation: 'projects',
     arrange: showRows('alpha', 'bravo', 'charlie'),
+  },
+  {
+    name: 'opening',
+    situation: 'projects',
+    arrange: async (window) => {
+      await goToRow(window)
+      // A window that never answers holds the state for the picture
+      await openAndLose(window, 'bravo')
+      await expect(projectRow(window, 'bravo')).toContainText('opening')
+    },
   },
   {
     name: 'folder-missing',

@@ -10,7 +10,15 @@ description: What each row says, and how to add, reorder, open, close, and remov
 
 ## What a row says
 
-`here`, `closed`, and `opening`, and what no word means.
+A word beside the name says where the project stands.
+
+| The row says       | What it means                             |
+| ------------------ | ----------------------------------------- |
+| nothing            | Its window is open                        |
+| `here`             | You are in it                             |
+| `closed`           | It has no window, and a click opens one   |
+| `opening`          | Its window is on its way                  |
+| `folder not found` | Its folder was moved, renamed, or deleted |
 
 Two projects with the same name also show the folder each one is in.
 
@@ -18,7 +26,7 @@ Two projects with the same name also show the folder each one is in.
 
 A project reads `folder not found` when its folder was moved, renamed, or deleted. Lobby leaves it on the list until you decide.
 
-1. Right-click the project and pick **Find the folder**.
+1. Click the project and press **Find the folder** in the message, or right-click it and pick the same.
 2. Pick the folder where it is now.
 
 The project keeps its place on the list.

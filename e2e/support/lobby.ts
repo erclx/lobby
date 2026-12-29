@@ -40,6 +40,15 @@ export function keyboardRow(window: Page): Locator {
   return lobbySection(window).locator('.monaco-list:focus .focused')
 }
 
+/** Opens a closed project, and closes its window before Lobby runs in it. */
+export async function openAndLose(window: Page, name: string): Promise<void> {
+  const [page] = await Promise.all([
+    window.context().waitForEvent('page'),
+    projectRow(window, name).click(),
+  ])
+  await page.close()
+}
+
 /** The names on the list from top to bottom, whatever else each row says. */
 export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')

@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import * as vscode from 'vscode'
 
+import type { Switcher } from '../windows/go'
 import { chooseIcon } from './choose-icon'
 import { isGone, realFolder } from './folder'
 import {
@@ -26,6 +27,11 @@ import { type ListView, openFolder, type ProjectRow } from './view'
 const DOUBLE_CLICK_MS = 500
 
 const OPEN_FILE = 'Open the list file'
+
+const FIND_FOLDER = 'Find the folder'
+
+/** What a command acts on, being a row of the list or a folder alone. */
+type Target = ProjectRow | { folder: string }
 
 interface Choice extends vscode.QuickPickItem {
   /** The project's folder, missing on the item that browses for one. */
@@ -131,6 +137,7 @@ async function openListFile({ file }: Store): Promise<void> {
 export function registerCommands(
   store: Store,
   view: ListView,
+  switcher: Switcher,
 ): vscode.Disposable[] {
   let lastTaken = -Infinity
 
@@ -147,7 +154,8 @@ export function registerCommands(
     void vscode.window.showInformationMessage(says)
   }
 
-  async function add(folder: string): Promise<void> {
+  /** Adds a project, and says whether it was new. */
+  async function add(folder: string): Promise<boolean> {
     const { changed, says } = await save((list) =>
       addProject(list, folder, randomUUID(), realFolder),
     )
@@ -155,6 +163,42 @@ export function registerCommands(
     if (!changed || !view.isVisible) {
       void vscode.window.showInformationMessage(says)
     }
+    return changed
+  }
+
+  async function findFolder(from: string): Promise<void> {
+    const to = await browse(
+      `Find the folder of ${projectName(from)}`,
+      'Use this folder',
+    )
+    if (!to) return
+    const { changed, says } = await save((list) =>
+      pointProject(list, from, to, randomUUID(), realFolder),
+    )
+    if (!changed) void vscode.window.showInformationMessage(says)
+  }
+
+  function sayGone(folder: string): void {
+    void vscode.window
+      .showWarningMessage(
+        `The folder of ${projectName(folder)} was not found.`,
+        FIND_FOLDER,
+      )
+      .then(async (pressed) => {
+        if (pressed) await explain(store, () => findFolder(folder))
+      })
+  }
+
+  async function chooseTarget(): Promise<string | undefined> {
+    if (view.projects.length === 0) {
+      void vscode.window.showInformationMessage('Add a project first.')
+      return undefined
+    }
+    const choice = await vscode.window.showQuickPick(
+      view.projects.map(({ folder }) => choiceOf(folder)),
+      { placeHolder: 'Pick the project to go to' },
+    )
+    return choice?.folder
   }
 
   async function takeOff(folder: string): Promise<void> {
@@ -162,6 +206,11 @@ export function registerCommands(
     const { changed, says } = await save((list) =>
       removeProject(list, folder, id, realFolder),
     )
+    const real = realFolder(folder)
+    // Another row can lead to the same folder, and still waits for it
+    if (!view.projects.some((project) => project.real === real)) {
+      switcher.stopWaiting(folder)
+    }
     void vscode.window
       .showInformationMessage(says, ...(changed ? ['Undo'] : []))
       .then(async (pressed) => {
@@ -184,7 +233,7 @@ export function registerCommands(
     return choice?.folder
   }
 
-  const commands: Record<string, (row?: ProjectRow) => Promise<void>> = {
+  const commands: Record<string, (row?: Target) => Promise<void>> = {
     async addProject() {
       const folder = searched()
       const { list } = await store.read()
@@ -193,7 +242,9 @@ export function registerCommands(
         : await chooseProject(list, folder)
       if (!choice) return
       const picked = choice.folder ?? (await browse('Add project', 'Add'))
-      if (picked) await add(picked)
+      if (!picked || !(await add(picked))) return
+      await switcher.leaveTheList()
+      await switcher.go(picked)
     },
     async addThisProject() {
       const here = openFolder()
@@ -210,16 +261,20 @@ export function registerCommands(
     },
     async findTheFolder(row) {
       const from = row?.folder ?? (await chooseGone())
-      if (!from) return
-      const to = await browse(
-        `Find the folder of ${projectName(from)}`,
-        'Use this folder',
-      )
-      if (!to) return
-      const { changed, says } = await save((list) =>
-        pointProject(list, from, to, randomUUID(), realFolder),
-      )
-      if (!changed) void vscode.window.showInformationMessage(says)
+      if (from) await findFolder(from)
+    },
+    async goToTheProject(row) {
+      const folder = row?.folder ?? (await chooseTarget())
+      if (!folder) return
+      if (await isGone(folder)) {
+        sayGone(folder)
+        await view.refresh()
+        return
+      }
+      // A box gives the keyboard back to where it was, which can be the list
+      const isFromRow = row !== undefined && 'kind' in row
+      if (isFromRow || switcher.isOnTheList) await switcher.leaveTheList()
+      await switcher.go(folder)
     },
     async changeTheIcon(row) {
       const folder = row?.folder ?? openFolder()
@@ -249,7 +304,7 @@ export function registerCommands(
     openTheListFile: () => openListFile(store),
   }
   return Object.entries(commands).map(([name, run]) =>
-    vscode.commands.registerCommand(`lobby.${name}`, (row?: ProjectRow) =>
+    vscode.commands.registerCommand(`lobby.${name}`, (row?: Target) =>
       explain(store, () => run(row)),
     ),
   )

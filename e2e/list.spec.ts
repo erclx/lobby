@@ -35,7 +35,10 @@ async function pickFolder(
 }
 
 test.describe('an empty list', () => {
-  test('adds a project by name', async ({ window }, testInfo) => {
+  test('adds a project by name and opens it', async ({
+    window,
+    desktop,
+  }, testInfo) => {
     await goToLobby(window)
     await openAddBox(window)
     await expect(inputBox(window).getByText('echo')).toBeVisible()
@@ -45,11 +48,13 @@ test.describe('an empty list', () => {
     await window.keyboard.press('Enter')
 
     await expect(projectNames(window)).toHaveText(['Add this project', 'echo'])
+    await desktop.windowOf('echo')
     await window.screenshot({ path: testInfo.outputPath('added.png') })
   })
 
-  test('adds a project from a folder elsewhere', async ({
+  test('adds a project from a folder elsewhere and opens it', async ({
     window,
+    desktop,
     home,
   }, testInfo) => {
     const folder = path.join(home, 'notes', 'foxtrot')
@@ -63,10 +68,14 @@ test.describe('an empty list', () => {
     await pickFolder(window, folder, 'Add')
 
     await expect(projectRow(window, 'foxtrot')).toBeVisible()
+    await desktop.windowOf('foxtrot')
     await window.screenshot({ path: testInfo.outputPath('added.png') })
   })
 
-  test('adds the project that is open', async ({ window }) => {
+  test('adds the project that is open and stays in it', async ({
+    window,
+    desktop,
+  }) => {
     await goToLobby(window)
 
     await lobbySection(window)
@@ -74,6 +83,8 @@ test.describe('an empty list', () => {
       .click()
 
     await expect(projectNames(window)).toHaveText(['alpha'])
+    await expect(projectRow(window, 'alpha')).toContainText('here')
+    expect(desktop.app.windows()).toHaveLength(1)
   })
 })
 
@@ -82,11 +93,11 @@ test.describe('a list with projects', () => {
 
   test('Alt+L puts the keyboard on the open project', async ({ window }) => {
     await goToRow(window)
-    await expect(keyboardRow(window)).toHaveText('alpha')
+    await expect(keyboardRow(window)).toContainText('alpha')
 
     await window.keyboard.press('ArrowDown')
 
-    await expect(keyboardRow(window)).toHaveText('bravo')
+    await expect(keyboardRow(window)).toContainText('bravo')
   })
 
   test('shows a change in a second window', async ({
@@ -179,7 +190,7 @@ test.describe('a project that moved', () => {
     await window.getByRole('menuitem', { name: 'Find the folder' }).click()
     await pickFolder(window, path.join(home, 'moved/bravo'), 'Use this folder')
 
-    await expect(bravo).not.toContainText('folder not found')
+    await expect(bravo).toContainText('closed')
     await expect(projectNames(window)).toHaveText(['alpha', 'bravo', 'charlie'])
     await window.screenshot({ path: testInfo.outputPath('found.png') })
   })

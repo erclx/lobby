@@ -6,11 +6,19 @@ description: Every shortcut, and how to change one
 # Keys
 
 > [!NOTE]
-> This page is an outline. Each part gets written with the feature it covers.
+> Lobby has no release yet. The parts below that are one line long get written with the features they cover.
 
 ## Getting to the list and back
 
-The keys that work anywhere in VS Code.
+`Alt+L` puts the keyboard on the project you are in, from a file or a terminal. `Enter` goes to the project the keyboard is on. When you came from a terminal, `Enter` on the project you are in takes you back to it.
+
+### When `Alt+L` does nothing in a terminal
+
+VS Code sends most keys in a terminal to the shell. Lobby asks for an exception, but a `terminal.integrated.commandsToSkipShell` list of your own replaces it. Add Lobby to your list in `settings.json`:
+
+```json
+"terminal.integrated.commandsToSkipShell": ["lobby.focusTheList"]
+```
 
 ## Moving in the list
 
