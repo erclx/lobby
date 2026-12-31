@@ -6,6 +6,9 @@ import { createKeyboardRow } from './keyboard-row'
 function fakeList(...folders: readonly string[]) {
   let rows = folders.map((folder) => ({ folder }))
   let selected: string[] = []
+  let draws = 0
+  /** While VS Code draws the list again, no row can be read as selected. */
+  let isDrawing = false
   const list = {
     keyboard: folders[0],
     /** Runs before each toggle, as whatever else happens in the window. */
@@ -13,14 +16,21 @@ function fakeList(...folders: readonly string[]) {
     select(...picked: readonly string[]) {
       selected = [...picked]
     },
-    drawAgain() {
+    startDrawing() {
+      draws += 1
+      isDrawing = true
+    },
+    endDrawing() {
       rows = rows.map((row) => ({ ...row }))
+      isDrawing = false
     },
     remove(folder: string) {
       rows = rows.filter((row) => row.folder !== folder)
       list.keyboard = rows[0]?.folder
     },
-    selected: () => rows.filter(({ folder }) => selected.includes(folder)),
+    draws: () => draws,
+    selected: () =>
+      isDrawing ? [] : rows.filter(({ folder }) => selected.includes(folder)),
     async toggle() {
       list.meanwhile()
       const { keyboard } = list
@@ -76,11 +86,21 @@ describe('the row the keyboard is on', () => {
     const list = fakeList('alpha', 'bravo')
     list.select('alpha')
     list.keyboard = 'bravo'
-    list.meanwhile = list.drawAgain
+    list.meanwhile = () => {
+      list.meanwhile = list.endDrawing
+      list.startDrawing()
+    }
 
     const row = await createKeyboardRow(list).ask()
 
     expect(row?.folder).toBe('bravo')
+  })
+
+  it('is nothing when the list never stops drawing', async () => {
+    const list = fakeList('alpha', 'bravo')
+    list.meanwhile = list.startDrawing
+
+    expect(await createKeyboardRow(list).ask()).toBeUndefined()
   })
 
   it('is nothing when the keyboard is on no row', async () => {

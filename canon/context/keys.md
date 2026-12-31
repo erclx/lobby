@@ -15,6 +15,7 @@ VS Code names the selected row alone, never the one the keyboard is on. Lobby ha
 
 - Rows are compared by folder, since drawing them again makes new objects
 - When no row changed, or the selection did not come back as it was, the key does nothing
+- A selected row reads as not selected while VS Code draws the rows, so Lobby asks again when they were drawn meanwhile
 - Keys wait for each other, so a second `dd` asks once the first is done
 - A click or a menu entry names its row by itself and asks nothing
 

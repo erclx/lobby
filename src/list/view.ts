@@ -47,6 +47,8 @@ export interface ListView extends vscode.Disposable {
   readonly rows: readonly Row[]
   /** The rows selected, which says nothing about where the keyboard is. */
   readonly selected: readonly Row[]
+  /** Grows with every step of drawing the rows, when `selected` can miss some. */
+  readonly draws: number
   /** Reads the list again, checks each folder, and draws it. */
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
@@ -182,6 +184,7 @@ function drawAdd(row: AddRow): vscode.TreeItem {
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
   let reads = 0
+  let draws = 0
   let counts: Counts = new Map()
   /** Why there are no numbers, when there are none. */
   let why: string | undefined
@@ -192,17 +195,18 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   const tree = vscode.window.createTreeView<Row>(LIST, {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
-      getChildren: (row) => (row ? [] : [...rows]),
+      getChildren(row) {
+        draws += 1
+        return row ? [] : [...rows]
+      },
       // VS Code asks for it before it can go to a row
       getParent: () => undefined,
-      getTreeItem: (row) =>
-        row.kind === 'add'
-          ? drawAdd(row)
-          : drawProject(
-              row,
-              switcher.stateOf(row.real),
-              counts.get(row.real) ?? 0,
-            ),
+      getTreeItem(row) {
+        draws += 1
+        if (row.kind === 'add') return drawAdd(row)
+        const waiting = counts.get(row.real) ?? 0
+        return drawProject(row, switcher.stateOf(row.real), waiting)
+      },
     },
   })
 
@@ -275,6 +279,9 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     },
     get selected() {
       return tree.selection
+    },
+    get draws() {
+      return draws
     },
     refresh,
     redraw: () => changed.fire(),

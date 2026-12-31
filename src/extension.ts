@@ -92,6 +92,7 @@ export async function activate(
     toggle: async () => {
       await vscode.commands.executeCommand('list.toggleSelection')
     },
+    draws: () => view.draws,
   })
   const number = createTypedNumber((text) => void view.showNumber(text))
   const lineUp = prepareLineUp(roster)

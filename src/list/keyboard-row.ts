@@ -9,6 +9,8 @@ export interface Selectable<R extends Row> {
   selected(): readonly R[]
   /** Selects the row the keyboard is on, or takes that back. */
   toggle(): Promise<void>
+  /** A number that grows with every step of drawing the rows again. */
+  draws(): number
 }
 
 export interface KeyboardRow<R extends Row> {
@@ -23,6 +25,8 @@ export interface KeyboardRow<R extends Row> {
   settled(): Promise<void>
 }
 
+const TRIES = 5
+
 function difference<R extends Row>(
   some: readonly R[],
   others: readonly R[],
@@ -36,25 +40,33 @@ function changed<R extends Row>(before: readonly R[], after: readonly R[]) {
 }
 
 /**
- * Finds the row the keyboard is on, which VS Code never says. Toggling its
- * selection makes it the one row that changed, and toggling it again puts the
- * selection back.
+ * Finds the row the keyboard is on, by toggling its selection and back. A row
+ * reads as not selected while it is drawn, so such an answer is asked for again.
  */
 export function createKeyboardRow<R extends Row>(
   list: Selectable<R>,
 ): KeyboardRow<R> {
   let last: Promise<void> = Promise.resolve()
 
+  async function askOnce(): Promise<R | undefined> {
+    const before = [...list.selected()]
+    await list.toggle()
+    const [row, ...more] = changed(before, list.selected())
+    // Without an answer too, since the toggle can have reached another list
+    await list.toggle()
+    // Somebody clicked meanwhile, so the row that changed can be any
+    if (changed(before, list.selected()).length > 0) return undefined
+    return more.length > 0 ? undefined : row
+  }
+
   return {
     async ask() {
-      const before = [...list.selected()]
-      await list.toggle()
-      const [row, ...more] = changed(before, list.selected())
-      // Without an answer too, since the toggle can have reached another list
-      await list.toggle()
-      // Somebody clicked meanwhile, so the row that changed can be any
-      if (changed(before, list.selected()).length > 0) return undefined
-      return more.length > 0 ? undefined : row
+      for (let tries = 0; tries < TRIES; tries += 1) {
+        const draws = list.draws()
+        const row = await askOnce()
+        if (list.draws() === draws) return row
+      }
+      return undefined
     },
 
     inTurn(work) {
