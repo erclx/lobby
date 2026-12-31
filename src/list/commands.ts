@@ -287,14 +287,16 @@ export function registerCommands(
     else void vscode.window.showInformationMessage(says)
   }
 
-  /** Takes off the row the keyboard is on, and leaves it on the next one. */
+  /** Takes off the row the keyboard is on, and goes to the next or the last. */
   async function takeOffByKey(): Promise<void> {
     const row = await keyboard.ask()
     // Never the project in front instead, which the person did not point at
     if (row?.kind !== 'project') return
-    const place = view.rows.findIndex(({ folder }) => folder === row.folder)
+    const { rows } = view
+    const place = rows.findIndex(({ folder }) => folder === row.folder)
+    const next = rows[place + 1] ?? rows[place - 1]
     await takeOff(row.folder)
-    await view.focusRow(place)
+    await view.focusRow(next?.folder)
   }
 
   async function chooseGone(): Promise<string | undefined> {

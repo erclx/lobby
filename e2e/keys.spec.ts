@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import {
+  goToLobby,
   goToRow,
   inputBox,
   keyboardRow,
@@ -84,6 +85,22 @@ for (const vim of [false, true]) {
 
       await expect(typedNumber(window)).toHaveText('')
       await pressTo(window, 'j', 'bravo')
+    })
+
+    test('go nowhere on a number past the end, or dropped by a click', async ({
+      window,
+      desktop,
+    }) => {
+      await press(window, '9')
+      await window.keyboard.press('Enter')
+      await expect(message(window, 'There is no row 9.')).toBeVisible()
+
+      await press(window, '3')
+      await expect(typedNumber(window)).toHaveText('3')
+      await projectRow(window, 'alpha').click()
+
+      await expect(typedNumber(window)).toHaveText('')
+      expect(desktop.app.windows()).toHaveLength(1)
     })
 
     test('take off, bring back, and add projects', async ({
@@ -197,6 +214,19 @@ test.describe('the row the keyboard is on', () => {
 
     await expect(projectNames(window)).toHaveText(['alpha'])
     await expect(keyboardRow(window)).toContainText('alpha')
+  })
+
+  test('dd on the open project leaves the keyboard on the next one', async ({
+    window,
+  }) => {
+    await goToRow(window)
+    await expect(keyboardRow(window)).toContainText('alpha')
+
+    await press(window, 'dd')
+
+    const left = ['Add this project', 'bravo', 'charlie']
+    await expect(projectNames(window)).toHaveText(left)
+    await expect(keyboardRow(window)).toContainText('bravo')
   })
 
   test.describe('with a shortcut that works everywhere', () => {
@@ -343,5 +373,19 @@ test.describe('typing', () => {
     await window.keyboard.type(letters)
     await expect(filter).toHaveValue(letters)
     await expect(projectNames(window)).toHaveText(PROJECTS)
+  })
+})
+
+test.describe('an empty list', () => {
+  test('typing letters on its buttons does nothing', async ({ window }) => {
+    await goToLobby(window)
+
+    await press(window, 'ndd?i3')
+    // The one key that works there, so what came before it is done
+    await window.keyboard.press('Alt+J')
+
+    await expect(lobbySection(window).locator(':focus')).toHaveCount(0)
+    await expect(inputBox(window)).toBeHidden()
+    await expect(typedNumber(window)).toHaveCount(0)
   })
 })

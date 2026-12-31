@@ -57,8 +57,8 @@ export interface ListView extends vscode.Disposable {
   showWaiting(counts: Counts, why?: string): void
   /** Puts the keyboard on the open project, or else on the first row. */
   focus(): Promise<void>
-  /** Puts the keyboard on the row in this place, or on the last one before it. */
-  focusRow(place: number): Promise<void>
+  /** Puts the keyboard on the row of a folder, or else on the first one. */
+  focusRow(folder?: string): Promise<void>
   /** Shows the number being typed beside the title, or nothing once it is gone. */
   showNumber(text: string): Promise<void>
 }
@@ -295,7 +295,8 @@ export function createListView(store: Store, switcher: Switcher): ListView {
           rows[0],
       )
     },
-    focusRow: (place) => moveTo(rows[place] ?? rows.at(-1)),
+    focusRow: (folder) =>
+      moveTo(rows.find((row) => row.folder === folder) ?? rows[0]),
     async showNumber(text) {
       // Shown last, so a key pressed on seeing it already counts as typing one
       await vscode.commands.executeCommand(
