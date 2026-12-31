@@ -1,4 +1,4 @@
-import { mkdir, readdir, rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Page } from '@playwright/test'
@@ -111,6 +111,40 @@ test.describe('a list with projects', () => {
       'echo',
     ])
     await second.screenshot({ path: testInfo.outputPath('second.png') })
+  })
+
+  test('shows a change in a second window that cannot watch the list', async ({
+    window,
+    desktop,
+    home,
+  }, testInfo) => {
+    test.skip(process.platform === 'win32', 'Windows ignores these permissions')
+    await goToRow(window)
+    // Files in it still open by name, and nobody can list or watch the folder
+    const lobby = path.join(home, 'lobby')
+    await chmod(lobby, 0o300)
+    await expect(readdir(lobby)).rejects.toMatchObject({ code: 'EACCES' })
+    try {
+      const second = await desktop.openWindow(path.join(home, 'repos/bravo'))
+      await goToRow(second)
+      await expect(projectNames(second)).toHaveText([
+        'alpha',
+        'bravo',
+        'charlie',
+      ])
+      await goToRow(window)
+
+      await projectRow(window, 'charlie').hover()
+      await projectRow(window, 'charlie')
+        .getByRole('button', { name: 'Take it off the list' })
+        .click()
+
+      await expect(projectNames(second)).toHaveText(['alpha', 'bravo'])
+      await second.screenshot({ path: testInfo.outputPath('second.png') })
+    } finally {
+      // Nobody could clear the folder after the test otherwise
+      await chmod(lobby, 0o700)
+    }
   })
 
   test('takes off a project, leaves its folder, and undoes it', async ({
