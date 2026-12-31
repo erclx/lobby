@@ -47,6 +47,6 @@ Holds a small program the tests start several times over, since only separate pr
 
 - Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
 - Two rows can lead to one folder, through a link or a drive spelled `c:` and `C:`. `realFolder` decides whether a folder is listed, and a row's exact path which row to take off, put back, or change.
-- Windows refuses to replace or remove a file another program has open, so a save tries again for about a second. A lock that cannot be taken for that reason counts as held.
+- Windows refuses to replace or remove a file another program has open, so a save tries each step again for a second, and the last for five. A lock it cannot take for that reason counts as held.
 - VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
 - `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search

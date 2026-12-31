@@ -37,6 +37,12 @@ const HELD: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY']
 /** Long enough for a virus scanner, and short enough to wait for a save. */
 const HELD_MS = 1_000
 
+/**
+ * For the last step of a save, which several windows reading in turn can hold
+ * up for longer. It has to stay well inside the wait for a lock.
+ */
+const SWAP_MS = 5_000
+
 /** How long to try without a pause, which on Windows takes 15 ms or more. */
 const EAGER_MS = 100
 
@@ -102,14 +108,17 @@ function isHeld(error: unknown): boolean {
  * let a file be replaced or removed while somebody reads it, and Windows does
  * not. Another window is done in a moment, and a virus scanner takes longer.
  */
-export async function patiently<T>(work: () => Promise<T>): Promise<T> {
+export async function patiently<T>(
+  work: () => Promise<T>,
+  patience: number = HELD_MS,
+): Promise<T> {
   const start = performance.now()
   for (;;) {
     const waited = performance.now() - start
     try {
       return await work()
     } catch (error) {
-      if (!isHeld(error) || waited > HELD_MS) throw error
+      if (!isHeld(error) || waited > patience) throw error
     }
     await (waited < EAGER_MS ? nextTurn() : pause(1 + Math.random() * 9))
   }
@@ -290,7 +299,7 @@ export function createStore(
     const next = `${file}.next`
     const text = `${JSON.stringify(list, null, 2)}\n`
     await patiently(() => writeFile(next, text, { flush: true }))
-    await patiently(() => rename(next, file))
+    await patiently(() => rename(next, file), SWAP_MS)
   }
 
   async function exists(): Promise<boolean> {
