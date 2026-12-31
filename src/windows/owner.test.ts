@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { homedir } from 'node:os'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ClaudeAnswer, Session } from '../claude/sessions'
 import { claudeInWindow, type Evidence } from './owner'
@@ -172,7 +172,8 @@ describe('a real process', () => {
         stdio: ['pipe', 'pipe', 'inherit'],
       })
       const [printed] = shell.stdout ? await once(shell.stdout, 'data') : []
-      const parents = await readParents(machine)
+      // Lobby cuts a look off after 5 seconds, which a slow machine can need
+      const parents = await vi.waitFor(() => readParents(machine), 25_000)
       const ownedBy = (own: number | undefined): Evidence =>
         seeing([session(Number(printed))], {
           ownProcesses: async () => (own === undefined ? [] : [own]),
