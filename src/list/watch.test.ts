@@ -32,6 +32,7 @@ describe('watching a folder', () => {
 
   afterEach(async () => {
     stop()
+    vi.useRealTimers()
     vi.mocked(watch).mockClear()
     await rm(folder, { recursive: true, force: true })
   })
@@ -117,6 +118,24 @@ describe('watching a folder', () => {
     await pause(ONE_LOOK_MS)
 
     expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('drops a look still under way when it is stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    refuseWatcher()
+    let answer = (_text: string): void => {}
+    const slow = new Promise<string>((resolve) => (answer = resolve))
+    const look = vi.fn(() => slow).mockResolvedValueOnce('one')
+    stop = watchFolder({ folder, isOurs: () => true, look }, heard)
+    vi.advanceTimersByTime(1_000)
+    expect(look).toHaveBeenCalledTimes(2)
+
+    stop()
+    answer('two')
+    await pause(0)
+
+    expect(heard).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('starts nothing when its watcher fails once stopped', async () => {
