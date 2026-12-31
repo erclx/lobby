@@ -35,7 +35,7 @@ The project keeps its place on the list.
 
 Click a project to open its window or go back to it. To close one, right-click the project and pick **Close window**, which works for the window you are in too. The project stays on the list and reads `closed`.
 
-Closing a window ends every terminal in it. Lobby asks first in two cases, and starts on **Keep it open**:
+Closing a window ends every terminal in it. When a file there is unsaved, VS Code asks about it in that window as usual. Lobby asks first in two cases, and starts on **Keep it open**:
 
 - Claude Code is working or waiting for you in that window, in a terminal or in its own panel
 - Lobby could not check, such as when the window did not answer in time
