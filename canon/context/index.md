@@ -11,4 +11,4 @@ Per-domain narrative loaded on demand
 - [Extension](extension.md): What runs inside VS Code, what the lobby command is, and the VS Code limits both meet
 - [List](list.md): The list file every window shares, how a save takes the lock, LOBBY_HOME for a test copy, undo, and the search for projects
 - [Waiting](waiting.md): What counts as a waiting Claude Code session, how a session finds its project, how often each window reads, and what Claude Code leaves out
-- [Windows](windows.md): How open windows find each other over sockets, how a click goes back to one or opens it, where the keyboard lands, and how lining up finds and moves windows
+- [Windows](windows.md): How open windows find each other over sockets, how a click goes back to one or opens it, when closing one asks first, where the keyboard lands, and how lining up finds and moves windows

@@ -33,7 +33,20 @@ The project keeps its place on the list.
 
 ## Open and close a window
 
-What closing ends, and when Lobby asks first.
+Click a project to open its window or go back to it. To close one, right-click the project and pick **Close window**, which works for the window you are in too. The project stays on the list and reads `closed`.
+
+Closing a window ends every terminal in it. Lobby asks first in two cases, and starts on **Keep it open**:
+
+- Claude Code is working or waiting for you in that window, in a terminal or in its own panel
+- Lobby could not check, such as when the window did not answer in time
+
+### When it does not ask
+
+Any other window closes right away. A session in the background goes on without its window, so Lobby does not ask about it.
+
+When Claude ends its turn on a question in plain text, Claude Code reports that session as idle, so Lobby does not ask. Run `claude --resume` in the project to bring that conversation back.
+
+Lobby asks only when you close a window from the list. The window's own close button belongs to VS Code.
 
 ## Change the order
 

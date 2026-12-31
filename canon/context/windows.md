@@ -1,6 +1,6 @@
 ---
 title: Windows
-description: How open windows find each other over sockets, how a click goes back to one or opens it, where the keyboard lands, and how lining up finds and moves windows
+description: How open windows find each other over sockets, how a click goes back to one or opens it, when closing one asks first, where the keyboard lands, and how lining up finds and moves windows
 ---
 
 # Windows
@@ -20,6 +20,16 @@ Holds the socket each window listens on, the roster that asks them all, the swit
 - A window has half a second to answer, which the first drawing of the list and a click on a `closed` project wait for. A slow one keeps its last state, and one that never answered is asked again.
 - Going back opens the address the window gave, since VS Code returns to a window only by the exact folder or workspace file it was opened with. A project that opens has 20 seconds to answer.
 - Each press to line up starts `desktop.ps1` once. It lists VS Code's windows, reads one line saying where each goes, and moves them, or moves nothing when no line comes.
+
+### Closing a window
+
+A window decides for itself whether closing it stops Claude, since no other can see its terminals.
+
+- A session belongs to a window by its process and never by its folder. `owner.ts` follows each one that works or waits up to a terminal of this window.
+- The Claude Code panel starts its sessions from the extension's own process, so the same walk finds those
+- `claude` says `running`, `quiet`, or `unsure`. `close` closes only when it is `quiet`, and `close-anyway` is for after a yes.
+- Whatever cannot be read counts as `unsure`, and so do silence and the `unknown` of an older Lobby. Lobby then asks, since a wrong guess ends somebody's work.
+- A window looks for 1.5 seconds, or 4 on Windows, where PowerShell lists the processes. The one that asked waits half a second longer, and a window nobody waits for any more stays open.
 
 ## Gotchas
 
