@@ -1,3 +1,4 @@
+import { watch } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -6,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createRoster, type OpenWindow, type Roster } from './roster'
 import { listenAsWindow } from './socket'
+
+vi.mock('node:fs', { spy: true })
 
 /** This window's own process number, which no test window has. */
 const OWN = 1
@@ -160,6 +163,27 @@ describe('the open windows', () => {
     )
     expect(heard).toHaveBeenCalledTimes(2)
   })
+
+  it('hears a window come and go when it is refused a watcher', async () => {
+    vi.mocked(watch).mockImplementationOnce(() => {
+      throw Object.assign(new Error('No watcher left'), { code: 'ENOSPC' })
+    })
+    stops.push(roster.watch(heard))
+    await roster.ready
+
+    const close = await openWindow(7, showing('alpha'))
+    await vi.waitFor(
+      () => expect(roster.windowOf(path.join(root, 'alpha'))).toBeDefined(),
+      { timeout: 4_000 },
+    )
+
+    close()
+    await vi.waitFor(
+      () => expect(roster.windowOf(path.join(root, 'alpha'))).toBeUndefined(),
+      { timeout: 4_000 },
+    )
+    expect(heard).toHaveBeenCalledTimes(2)
+  }, 10_000)
 
   it('says nothing when a look finds what it knew', async () => {
     await openWindow(7, showing('alpha'))

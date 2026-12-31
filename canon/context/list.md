@@ -18,10 +18,17 @@ The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when th
 Holds the rules, the file, the search, and the parts VS Code draws. A rule is a plain function that takes the list and returns the new one with a sentence for the person, and the VS Code parts hold no rule of their own.
 
 - A save takes the lock, reads the file again, runs one rule, and swaps the file in one step, so no save builds on an old copy
-- Every window watches the folder, and reads the file again when it comes to the front, since some folders send no events
 - Fields and kinds of undo a Lobby does not know stay in the file. A higher `version` makes the list read-only, so raise it only when an older Lobby would do damage.
 - Undo sits in the file with the last 20 changes, and works on the list as it is now, so what another window did since stays
 - The first run is the one that makes the file, so deleting the file brings the welcome back
+
+### `src/list/watch.ts`
+
+Tells a window that another one changed something, for the list and for the open windows alike.
+
+- When a folder cannot be watched, such as when Linux has no watcher left, it looks every second instead
+- Two changes in a row can leave a folder with the same time, so a look at the open windows compares names
+- Some folders take a watcher and send no events, so a window also reads the file when it comes to the front
 
 ### `src/list/icon.ts`
 
@@ -40,6 +47,6 @@ Holds a small program the tests start several times over, since only separate pr
 
 - Only the holder of `list.lock.next` may replace a dead lock, and it looks at the lock again first. Without that second look, two programs both take over and saves are lost.
 - Two rows can lead to one folder, through a link or a drive spelled `c:` and `C:`. `realFolder` decides whether a folder is listed, and a row's exact path which row to take off, put back, or change.
-- Windows refuses to replace or remove a file another program has open, so a save tries again for about a second. A lock that cannot be taken for that reason counts as held.
+- Windows refuses to replace or remove a file another program has open, so a save tries each step again for a second, and the last for five. A lock it cannot take for that reason counts as held.
 - VS Code draws no rows at all when two share an id, so a path written twice by hand shows once
 - `lobby.searchFolder` has the scope `machine`, so a project's own settings cannot steer the search

@@ -76,6 +76,34 @@ interface PartFixtures {
   hiddenScreen: Record<string, string>
 }
 
+/**
+ * Starts VS Code once and closes it. In the first start on a Mac, a window that
+ * is asked to come to the front can stay behind, whichever test it falls on.
+ */
+async function warmUp(vscode: string): Promise<void> {
+  const home = await mkdtemp(path.join(tmpdir(), 'lobby-warm-up-'))
+  const app = await _electron.launch({
+    executablePath: vscode,
+    env: { ...cleanEnv(), HOME: home },
+    args: [
+      '--no-sandbox',
+      '--disable-gpu',
+      ...QUIET_ARGS,
+      `--user-data-dir=${path.join(home, 'user')}`,
+      `--extensions-dir=${path.join(home, 'extensions')}`,
+    ],
+  })
+  try {
+    const window = await app.firstWindow()
+    await expect(window.locator('.monaco-workbench')).toBeVisible({
+      timeout: 60_000,
+    })
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true, maxRetries: 10 })
+  }
+}
+
 /** A real VS Code with the packaged Lobby installed, and nothing of the user's. */
 export const test = base.extend<WindowFixtures, PartFixtures>({
   hiddenScreen: [
@@ -104,7 +132,9 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
   vscode: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
     async ({}, use) => {
-      await use(await downloadVSCode())
+      const vscode = await downloadVSCode()
+      if (process.platform === 'darwin') await warmUp(vscode)
+      await use(vscode)
     },
     { scope: 'worker', timeout: 300_000 },
   ],

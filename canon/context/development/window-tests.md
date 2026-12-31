@@ -51,7 +51,7 @@ Two tests on one screen take the keyboard from each other, so `playwright.config
 
 - On Linux a run splits into at most four parts, each on a hidden screen of its own
 - One machine holds one hidden screen for each eight cores, over every session's runs together. A part waits for a free place, which is a lock on a file in `~/.cache/lobby-screens`.
-- Linux gives each user 128 file watchers by default, and a VS Code takes about 10. Ten at once left Lobby with none, and it then misses changes to the list without saying so.
+- Linux gives each user 128 file watchers by default, and a VS Code takes about 10. Ten at once leave Lobby with none, and it then hears of a change up to a second late.
 - macOS and Windows have one screen for everybody, and GitHub's machines have few cores. A run has one part there, and more machines share the work.
 - On WSL, `Xvfb -displayfd` fails because `/tmp/.X11-unix` is read-only, and VS Code also reaches the desktop through Wayland until both of its variables are set
 
@@ -71,4 +71,5 @@ A window looks ready while VS Code is still reading files, so a key can land ear
 
 - The key that opens a terminal leaves the keyboard where it was while VS Code still looks for the machine's shells, so a test clicks into the terminal too
 - A file takes the keyboard when it opens, even from a terminal opened after it
+- In VS Code's first start on a Mac, a window asked to the front can stay behind, so each part there starts VS Code once before its tests
 - In VS Code's own file picker, the button goes up a folder until the folder of the typed path is listed

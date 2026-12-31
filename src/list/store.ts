@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { type FSWatcher, watch } from 'node:fs'
 import {
   access,
   link,
@@ -25,6 +24,7 @@ import {
   NEW_LIST,
   type ProjectList,
 } from './projects'
+import { watchFolder } from './watch'
 
 const LIST_FILE = 'list.json'
 const LOCK_FILE = 'list.lock'
@@ -36,6 +36,12 @@ const HELD: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY']
 
 /** Long enough for a virus scanner, and short enough to wait for a save. */
 const HELD_MS = 1_000
+
+/**
+ * For the last step of a save, which several windows reading in turn can hold
+ * up for longer. It has to stay well inside the wait for a lock.
+ */
+const SWAP_MS = 5_000
 
 /** How long to try without a pause, which on Windows takes 15 ms or more. */
 const EAGER_MS = 100
@@ -102,14 +108,17 @@ function isHeld(error: unknown): boolean {
  * let a file be replaced or removed while somebody reads it, and Windows does
  * not. Another window is done in a moment, and a virus scanner takes longer.
  */
-export async function patiently<T>(work: () => Promise<T>): Promise<T> {
+export async function patiently<T>(
+  work: () => Promise<T>,
+  patience: number = HELD_MS,
+): Promise<T> {
   const start = performance.now()
   for (;;) {
     const waited = performance.now() - start
     try {
       return await work()
     } catch (error) {
-      if (!isHeld(error) || waited > HELD_MS) throw error
+      if (!isHeld(error) || waited > patience) throw error
     }
     await (waited < EAGER_MS ? nextTurn() : pause(1 + Math.random() * 9))
   }
@@ -290,7 +299,7 @@ export function createStore(
     const next = `${file}.next`
     const text = `${JSON.stringify(list, null, 2)}\n`
     await patiently(() => writeFile(next, text, { flush: true }))
-    await patiently(() => rename(next, file))
+    await patiently(() => rename(next, file), SWAP_MS)
   }
 
   async function exists(): Promise<boolean> {
@@ -300,6 +309,16 @@ export function createStore(
     } catch (error) {
       if (codeOf(error) === 'ENOENT') return false
       throw error
+    }
+  }
+
+  /** A save is always another file, and an editor can write into this one. */
+  async function look(): Promise<string> {
+    try {
+      const { ino, mtimeMs, size } = await stat(file)
+      return `${ino} ${mtimeMs} ${size}`
+    } catch {
+      return 'missing'
     }
   }
 
@@ -328,19 +347,11 @@ export function createStore(
         return { changed, says: answer.says }
       }),
 
-    watch(heard) {
-      let watcher: FSWatcher
-      try {
-        watcher = watch(folder, (_event, name) => {
-          if (name === null || name === LIST_FILE) heard()
-        })
-      } catch {
-        // Some folders send no events, and a window coming forward reads again
-        return () => {}
-      }
-      watcher.on('error', () => watcher.close())
-      return () => watcher.close()
-    },
+    watch: (heard) =>
+      watchFolder(
+        { folder, isOurs: (name) => name === LIST_FILE, look },
+        heard,
+      ),
   }
 }
 
