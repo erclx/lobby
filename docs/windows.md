@@ -9,7 +9,7 @@ Project windows drift apart as you move them around. One press stacks them all i
 
 ## Line them up
 
-Point at the title of the Lobby section and press the button beside the `+`, or run **Lobby: Line up windows** from the Command Palette. Every open project on your list moves to the center, as tall as the screen allows.
+Point at the title of the Lobby section and press the button left of the `+`, or press `=` while the keyboard is on the list. **Lobby: Line up windows** in the Command Palette does the same. Every open project on your list moves to the center, as tall as the screen allows.
 
 These windows stay where they are:
 

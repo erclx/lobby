@@ -3,9 +3,13 @@ import { homedir } from 'node:os'
 import * as vscode from 'vscode'
 
 import type { Machine } from './claude/sessions'
+import { registerCommand } from './list/command'
 import { registerCommands } from './list/commands'
 import { showFirstRun } from './list/first-run'
+import { createKeyboardRow } from './list/keyboard-row'
+import { registerKeys } from './list/keys'
 import { createStore, listFolder } from './list/store'
+import { createTypedNumber } from './list/typed-number'
 import { createListView } from './list/view'
 import { createNumbers } from './waiting/numbers'
 import { answerClose, createCloser } from './windows/close'
@@ -83,6 +87,14 @@ export async function activate(
   const roster = createRoster(windows)
   const switcher = createSwitcher(roster)
   const view = createListView(store, switcher)
+  const keyboard = createKeyboardRow({
+    selected: () => view.selected,
+    toggle: async () => {
+      await vscode.commands.executeCommand('list.toggleSelection')
+    },
+    draws: () => view.draws,
+  })
+  const number = createTypedNumber((text) => void view.showNumber(text))
   const lineUp = prepareLineUp(roster)
   if (lineUp) {
     void vscode.commands.executeCommand('setContext', 'lobby.canLineUp', true)
@@ -92,20 +104,24 @@ export async function activate(
     view,
     switcher.onDidChange(() => view.redraw()),
     createNumbers(view, switcher, machine),
-    createCloser(switcher, roster, machine),
-    ...registerCommands(store, view, switcher, lineUp),
-    vscode.commands.registerCommand(
-      'lobby.focusTheList',
-      (args?: FocusArgs) => {
-        // Pressed again on the list, it still knows the first place
-        if (args?.from !== 'list' || !switcher.isOnTheList) {
-          switcher.enterTheList(
-            args?.from === 'terminal' ? 'terminal' : 'editor',
-          )
-        }
-        return view.focus()
-      },
-    ),
+    ...registerCommands({
+      store,
+      view,
+      switcher,
+      lineUp,
+      closeWindow: createCloser(switcher, roster, machine),
+      keyboard,
+      number,
+    }),
+    ...registerKeys(view, switcher, keyboard, number),
+    registerCommand('focusTheList', async (args?: FocusArgs) => {
+      number.drop()
+      // Pressed again on the list, it still knows the first place
+      if (args?.from !== 'list' || !switcher.isOnTheList) {
+        switcher.enterTheList(args?.from === 'terminal' ? 'terminal' : 'editor')
+      }
+      await keyboard.inTurn(view.focus)
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => view.refresh()),
     // A second way to notice a change, for a folder that sends no events
     vscode.window.onDidChangeWindowState(({ focused }) => {

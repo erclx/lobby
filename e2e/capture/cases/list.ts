@@ -5,6 +5,7 @@ import {
   openAndLose,
   projectNames,
   projectRow,
+  typedNumber,
 } from '../../support/lobby'
 import type { CaptureCase } from '../capture-case'
 
@@ -29,6 +30,15 @@ export const LIST_CASES: readonly CaptureCase[] = [
       // A window that never answers holds the state for the picture
       await openAndLose(window, 'bravo')
       await expect(projectRow(window, 'bravo')).toContainText('opening')
+    },
+  },
+  {
+    name: 'typed-number',
+    situation: 'projects',
+    arrange: async (window) => {
+      await goToRow(window)
+      await window.keyboard.type('12')
+      await expect(typedNumber(window)).toHaveText('12')
     },
   },
   {

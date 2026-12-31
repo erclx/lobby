@@ -1,0 +1,38 @@
+---
+title: Keys
+description: Which row a key in the list acts on, how a typed number counts, why Lobby's keys win over the Vim extension, and what a shortcut has to pass
+---
+
+# Keys
+
+## Overview
+
+Owns the shortcuts, from their entries in `package.json` to the row each one acts on. The code sits in `src/list/`, per `canon/context/list.md`, and a person reads about them in `docs/keys.md`.
+
+### The row a key acts on
+
+VS Code names the selected row alone, never the one the keyboard is on. Lobby has VS Code toggle the selection of the keyboard's row, reads which row changed, and toggles it back, all within a few milliseconds.
+
+- Rows are compared by folder, since drawing them again makes new objects
+- When no row changed, or the selection did not come back as it was, the key does nothing
+- A selected row reads as not selected while VS Code draws the rows, so Lobby asks again when they were drawn meanwhile
+- Keys wait for each other, so a second `dd` asks once the first is done
+- A click or a menu entry names its row by itself and asks nothing
+
+### What a shortcut passes
+
+A key in the list passes `{ "from": "list" }`, which makes its command mean the keyboard's row. The same command from the Command Palette means the project in front. VS Code keeps what a key passes when a person changes it in the shortcut list.
+
+`lobby.typingNumber` is true while a number is being typed, for a `when` of your own.
+
+### Who gets a key
+
+An extension's key weighs 400 plus its place in that extension's own list, and the highest wins. The Vim extension's last list key is its 63rd, and it has 75 in all. The 76 entries without a key in `package.json` put Lobby's list keys behind that, and VS Code leaves them out of the shortcut list.
+
+## Gotchas
+
+- A shortcut with no `when` works everywhere, so a plain letter would fire while typing in a file
+- VS Code holds back the first run of each command, and a second key then overtakes it, so `registerCommand` in `src/list/command.ts` runs each one empty at the start
+- `list.focusDown` with a number stays put when that goes past the end, so Lobby moves row by row
+- Of two keys for one command, a menu shows the last in `package.json`, unless the `when` of the other alone holds there
+- `Ctrl+F` in a list opens the find box of an open file, and the list's own filter is `F3` or `Ctrl+Alt+F`

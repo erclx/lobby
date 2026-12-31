@@ -17,6 +17,7 @@ import { holdScreen, PLACES_FOLDER, screenPlaces } from './screen'
 import { buildSituation, type Situation } from './situation'
 import {
   cleanEnv,
+  downloadVim,
   downloadVSCode,
   installLobby,
   QUIET_ARGS,
@@ -62,6 +63,8 @@ interface WindowFixtures {
   situation: Situation
   /** Whether VS Code trusts the project. Off, it opens in Restricted Mode. */
   trusted: boolean
+  /** Whether the Vim extension is there too, which wants some of Lobby's keys. */
+  vim: boolean
   /** A file of the project to start in, by name. Without one, no editor opens. */
   file: string | undefined
   /** The made-up home folder, holding `repos` and the list in `lobby`. */
@@ -141,6 +144,7 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
   theme: ['dark', { option: true }],
   situation: ['empty', { option: true }],
   trusted: [true, { option: true }],
+  vim: [false, { option: true }],
   file: [undefined, { option: true }],
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
   home: async ({}, use) => {
@@ -157,7 +161,7 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
     })
   },
   desktop: async (
-    { theme, situation, trusted, file, hiddenScreen, vscode, home },
+    { theme, situation, trusted, vim, file, hiddenScreen, vscode, home },
     use,
     testInfo,
   ) => {
@@ -187,7 +191,8 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
     const cli = resolveCliArgsFromVSCodeExecutablePath(vscode, {
       reuseMachineInstall: true,
     })
-    installLobby([...cli, '--user-data-dir', user], extensions)
+    const beside = vim ? [await downloadVim()] : []
+    installLobby([...cli, '--user-data-dir', user], extensions, beside)
 
     const files = file ? [path.join(stage.project, file)] : []
     await Promise.all(files.map((name) => writeFile(name, '')))

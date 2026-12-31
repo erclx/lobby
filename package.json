@@ -148,9 +148,65 @@
         "command": "lobby.openTheListFile",
         "title": "Open the list file",
         "category": "Lobby"
+      },
+      {
+        "command": "lobby.showTheKeys",
+        "title": "Show every key",
+        "category": "Lobby",
+        "icon": "$(question)"
+      },
+      {
+        "command": "lobby.moveDown",
+        "title": "Move down",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.moveUp",
+        "title": "Move up",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.goToTheFirst",
+        "title": "Go to the first row",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.goToTheLast",
+        "title": "Go to the last row",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.searchTheList",
+        "title": "Search the list",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.leaveTheList",
+        "title": "Leave the list",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.typeNumber",
+        "title": "Type a number before a key",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "title": "Forget the number",
+        "category": "Lobby"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "lobby.typeNumber",
+          "when": "false"
+        },
+        {
+          "command": "lobby.forgetTheNumber",
+          "when": "false"
+        }
+      ],
       "view/title": [
         {
           "command": "lobby.lineUpWindows",
@@ -161,6 +217,11 @@
           "command": "lobby.addProject",
           "when": "view == lobby.list",
           "group": "navigation@2"
+        },
+        {
+          "command": "lobby.showTheKeys",
+          "when": "view == lobby.list",
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [
@@ -243,6 +304,512 @@
       {
         "command": "lobby.goToNextWaiting",
         "key": "alt+shift+l"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.moveDown",
+        "key": "down",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveUp",
+        "key": "up",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "home",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusFirst"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "end",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusLast"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "pagedown",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusPageDown"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "pageup",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusPageUp"
+        }
+      },
+      {
+        "command": "lobby.moveDown",
+        "key": "j",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveUp",
+        "key": "k",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.goToTheFirst",
+        "key": "g g",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.goToTheLast",
+        "key": "shift+g",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "0",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 0
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "1",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 1
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "2",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 2
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "3",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 3
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "4",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 4
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "5",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 5
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "6",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 6
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "7",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 7
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "8",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 8
+        }
+      },
+      {
+        "command": "lobby.typeNumber",
+        "key": "9",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "digit": 9
+        }
+      },
+      {
+        "command": "lobby.goToTheProject",
+        "key": "enter",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.goToTheProject",
+        "key": "l",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.searchTheList",
+        "key": "/",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.addProject",
+        "key": "n",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.takeItOffTheList",
+        "key": "delete",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.takeItOffTheList",
+        "key": "d d",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.undo",
+        "key": "u",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.changeTheIcon",
+        "key": "i",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.lineUpWindows",
+        "key": "=",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.showTheKeys",
+        "key": "shift+/",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.leaveTheList",
+        "key": "alt+j",
+        "when": "focusedView == lobby.list",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.leaveTheList",
+        "key": "escape",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && !treeFindOpen",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "escape",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list"
+        }
       }
     ],
     "configurationDefaults": {

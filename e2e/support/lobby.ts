@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { expect, type Locator, type Page } from '@playwright/test'
@@ -7,9 +8,14 @@ export function lobbySection(window: Page): Locator {
   return window.locator('.pane').filter({ has: sectionTitle(window) })
 }
 
-/** Its title, which folds it, and carries the total while it is folded. */
+/**
+ * Its title, which folds it, and carries the total while it is folded, or the
+ * number being typed.
+ */
 export function sectionTitle(window: Page): Locator {
-  return window.getByRole('button', { name: /^Lobby( \(\d+\))? Section$/ })
+  return window.getByRole('button', {
+    name: /^Lobby( \(\d+\)| - \d+)? Section$/,
+  })
 }
 
 /** Waits for a row's number, or `none`. VS Code draws it in CSS and in no text. */
@@ -81,6 +87,11 @@ export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')
 }
 
+/** The number being typed, which shows beside the section's title. */
+export function typedNumber(window: Page): Locator {
+  return sectionTitle(window).locator('.description')
+}
+
 /** The message at the bottom right holding this text. */
 export function message(window: Page, text: string): Locator {
   return window.locator('.notification-toast').filter({ hasText: text })
@@ -89,6 +100,35 @@ export function message(window: Page, text: string): Locator {
 /** The box at the top that commands open. */
 export function inputBox(window: Page): Locator {
   return window.locator('.quick-input-widget')
+}
+
+/** One line of the Command Palette. */
+export function paletteEntry(window: Page, name: string): Locator {
+  return inputBox(window).getByRole('option', { name })
+}
+
+/**
+ * Gives a command of the list the key Ctrl+F9, which works everywhere, and
+ * waits until the menu of keys shows it by the command's title.
+ */
+export async function bindKey(
+  window: Page,
+  home: string,
+  command: string,
+  title: string,
+): Promise<void> {
+  await writeFile(
+    path.join(home, 'user/User/keybindings.json'),
+    JSON.stringify([{ key: 'ctrl+f9', command, args: { from: 'list' } }]),
+  )
+  await expect(async () => {
+    await window.keyboard.press('Shift+Slash')
+    await expect(
+      paletteEntry(window, `Lobby: ${title}, Control+F9`),
+    ).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  await window.keyboard.press('Escape')
+  await expect(inputBox(window)).toBeHidden()
 }
 
 function terminal(window: Page): Locator {

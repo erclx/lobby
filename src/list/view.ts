@@ -37,12 +37,18 @@ interface AddRow {
   folder: string
 }
 
-type Row = ProjectRow | AddRow
+export type Row = ProjectRow | AddRow
 
 export interface ListView extends vscode.Disposable {
   readonly isVisible: boolean
   /** The projects as they show now, for a command that offers a choice. */
   readonly projects: readonly ProjectRow[]
+  /** Every row as it shows now, from top to bottom. */
+  readonly rows: readonly Row[]
+  /** The rows selected, which says nothing about where the keyboard is. */
+  readonly selected: readonly Row[]
+  /** Grows with every step of drawing the rows, when `selected` can miss some. */
+  readonly draws: number
   /** Reads the list again, checks each folder, and draws it. */
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
@@ -53,6 +59,10 @@ export interface ListView extends vscode.Disposable {
   showWaiting(counts: Counts, why?: string): void
   /** Puts the keyboard on the open project, or else on the first row. */
   focus(): Promise<void>
+  /** Puts the keyboard on the row of a folder, or else on the first one. */
+  focusRow(folder?: string): Promise<void>
+  /** Shows the number being typed beside the title, or nothing once it is gone. */
+  showNumber(text: string): Promise<void>
 }
 
 /** The folder this window has open, the first one when it has several. */
@@ -118,6 +128,18 @@ function contextOf(state: ProjectState, isGone: boolean): string {
   return state === 'here' || state === 'open' ? 'projectOpen' : 'project'
 }
 
+/** What a click on a row runs. */
+export function clickOn(row: Row): vscode.Command {
+  if (row.kind === 'add') {
+    return { command: 'lobby.addThisProject', title: 'Add this project' }
+  }
+  return {
+    command: 'lobby.goToTheProject',
+    title: 'Go to the project',
+    arguments: [row],
+  }
+}
+
 function drawProject(
   row: ProjectRow,
   open: ProjectState,
@@ -145,29 +167,24 @@ function drawProject(
       ? new vscode.ThemeIcon('loading~spin')
       : iconPath(icon, isGone)
   item.contextValue = contextOf(open, isGone)
-  item.command = {
-    command: 'lobby.goToTheProject',
-    title: 'Go to the project',
-    arguments: [row],
-  }
+  item.command = clickOn(row)
   return item
 }
 
-function drawAdd({ folder }: AddRow): vscode.TreeItem {
+function drawAdd(row: AddRow): vscode.TreeItem {
+  const { folder } = row
   const item = new vscode.TreeItem('Add this project')
   item.description = projectName(folder)
   item.tooltip = `Add this project, ${shortFolder(folder, homedir())}`
   item.iconPath = new vscode.ThemeIcon('add')
-  item.command = {
-    command: 'lobby.addThisProject',
-    title: 'Add this project',
-  }
+  item.command = clickOn(row)
   return item
 }
 
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
   let reads = 0
+  let draws = 0
   let counts: Counts = new Map()
   /** Why there are no numbers, when there are none. */
   let why: string | undefined
@@ -178,17 +195,18 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   const tree = vscode.window.createTreeView<Row>(LIST, {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
-      getChildren: (row) => (row ? [] : [...rows]),
+      getChildren(row) {
+        draws += 1
+        return row ? [] : [...rows]
+      },
       // VS Code asks for it before it can go to a row
       getParent: () => undefined,
-      getTreeItem: (row) =>
-        row.kind === 'add'
-          ? drawAdd(row)
-          : drawProject(
-              row,
-              switcher.stateOf(row.real),
-              counts.get(row.real) ?? 0,
-            ),
+      getTreeItem(row) {
+        draws += 1
+        if (row.kind === 'add') return drawAdd(row)
+        const waiting = counts.get(row.real) ?? 0
+        return drawProject(row, switcher.stateOf(row.real), waiting)
+      },
     },
   })
 
@@ -242,12 +260,28 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     refreshed.fire()
   }
 
+  /** Puts the keyboard on a row, or on the section when it has none. */
+  async function moveTo(row: Row | undefined): Promise<void> {
+    // Opening a folded section alone leaves the keys dead until it has rows
+    if (row) await tree.reveal(row, { select: false, focus: true })
+    else await vscode.commands.executeCommand(`${LIST}.focus`)
+  }
+
   return {
     get isVisible() {
       return tree.visible
     },
     get projects() {
       return rows.filter((row) => row.kind === 'project')
+    },
+    get rows() {
+      return rows
+    },
+    get selected() {
+      return tree.selection
+    },
+    get draws() {
+      return draws
     },
     refresh,
     redraw: () => changed.fire(),
@@ -263,12 +297,21 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       await refresh()
       const here = openFolder()
       const real = here && realFolder(here)
-      const row =
+      await moveTo(
         rows.find((row) => row.kind === 'project' && row.real === real) ??
-        rows[0]
-      // Opening a folded section alone leaves the keys dead until it has rows
-      if (row) await tree.reveal(row, { select: false, focus: true })
-      else await vscode.commands.executeCommand(`${LIST}.focus`)
+          rows[0],
+      )
+    },
+    focusRow: (folder) =>
+      moveTo(rows.find((row) => row.folder === folder) ?? rows[0]),
+    async showNumber(text) {
+      // Shown last, so a key pressed on seeing it already counts as typing one
+      await vscode.commands.executeCommand(
+        'setContext',
+        'lobby.typingNumber',
+        text !== '',
+      )
+      tree.description = text
     },
     dispose() {
       watching.dispose()

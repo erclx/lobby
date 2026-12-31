@@ -29,9 +29,9 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 
 ### `e2e/support/`
 
-Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, and a file to start in with `test.use`.
+Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, whether the Vim extension is there, and a file to start in with `test.use`.
 
-- `vscode.ts` pins the VS Code version, so a new release never breaks a run by surprise
+- `vscode.ts` pins the versions of VS Code and the Vim extension, so a new release never breaks a run by surprise
 - `window.ts` sets `USERPROFILE` to the made-up home, since Windows ignores `HOME`, and takes that folder by its true name, since Windows can give a short one such as `RUNNER~1`
 - `screen.ts` gives each part of a run its hidden screen on Linux, and stops the run when there is none
 - `situation.ts` names what the list can show, and builds the made-up home folder for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
