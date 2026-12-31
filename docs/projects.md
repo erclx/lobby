@@ -46,6 +46,7 @@ Any other window closes right away. Lobby stays quiet about these on purpose:
 
 - **A session in the background:** it goes on without its window
 - **A question in plain text:** Claude Code reports a session that ended its turn on one as idle. Run `claude --resume` in the project to bring that conversation back.
+- **Claude on another system:** Lobby asks the Claude Code where the project is open. It cannot see one you started in that terminal through `ssh`, in a container, or through `wsl` from Windows.
 - **The window's own close button:** it belongs to VS Code, so Lobby never sees the click
 
 ## Change the order

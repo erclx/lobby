@@ -29,7 +29,7 @@ A window decides for itself whether closing it stops Claude, since no other can 
 - The Claude Code panel starts its sessions from the extension's own process, so the same walk finds those
 - `claude` says `running`, `quiet`, or `unsure`. `close` closes only when it is `quiet`, and `close-anyway` is for after a yes.
 - Whatever cannot be read counts as `unsure`, and so do silence and the `unknown` of an older Lobby. Lobby then asks, since a wrong guess ends somebody's work.
-- A window looks for 1.5 seconds, or 4 on Windows, where PowerShell lists the processes. The one that asked waits half a second longer, and a window nobody waits for any more stays open.
+- A window looks for 1.5 seconds, or 4 on Windows, where PowerShell lists the processes. The one that asked waits half a second longer.
 
 ## Gotchas
 
@@ -38,6 +38,13 @@ A window decides for itself whether closing it stops Claude, since no other can 
 - A reload takes a window's socket away for about half a second, so its row can say `closed` that long
 - Linux allows about 107 characters for a socket's path. A window that cannot listen still switches, and the others read it as closed.
 - A test has to bring another window forward before it checks which one a click put in front, or a click that did nothing passes
+
+### Telling who is at work
+
+Both of these closed a window that should have stayed open, and nothing on screen said why.
+
+- Git Bash ends the process that starts a script, so on Windows a line of parents can break off. Such a session counts as `unsure`, and so does one whose parent's number went to a younger process.
+- A window that was held up hears the question before it hears that nobody waits, so it checks a moment later and stays open
 
 ### Lining up
 
