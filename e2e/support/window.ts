@@ -213,6 +213,12 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
           ),
         bringForward: async (page) => {
           const target = await app.browserWindow(page)
+          if (process.platform === 'darwin') {
+            // A window alone gives way to another app there, and a click does not
+            await app.evaluate((electron) =>
+              electron.app.focus({ steal: true }),
+            )
+          }
           await target.evaluate((browserWindow) => browserWindow.focus())
         },
       })
