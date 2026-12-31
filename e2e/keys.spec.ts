@@ -327,17 +327,22 @@ test.describe('the row the keyboard is on', () => {
 test.describe('the menu of keys', () => {
   test.use({ situation: 'projects' })
 
+  /** Reads an entry near the top, since a small window cuts the others off. */
+  async function expectMenuOfKeys(window: Page): Promise<void> {
+    await expect(paletteEntry(window, 'Lobby: Change icon, I')).toBeVisible()
+  }
+
   test('the menu of keys opens from the list, and runs one', async ({
     window,
   }, testInfo) => {
     await goToRow(window)
     await press(window, '?')
 
-    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
-    await expect(paletteEntry(window, 'Lobby: Change icon, I')).toBeVisible()
+    await expectMenuOfKeys(window)
     await window.screenshot({ path: testInfo.outputPath('keys.png') })
     await window.keyboard.type('move down')
     await expect(paletteEntry(window, 'Lobby: Change icon')).toHaveCount(0)
+    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
     await window.keyboard.press('Enter')
 
     await expect(keyboardRow(window)).toContainText('bravo')
@@ -348,7 +353,7 @@ test.describe('the menu of keys', () => {
 
     await window.keyboard.press('Alt+L')
     await press(window, '?')
-    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expectMenuOfKeys(window)
     // Alt+L has long landed by the time a search is done
     await window.keyboard.type('move up')
 
@@ -363,15 +368,15 @@ test.describe('the menu of keys', () => {
       .getByRole('button', { name: 'Show every key' })
       .click()
 
-    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expectMenuOfKeys(window)
   })
 
   test('the menu of keys shows a changed key, which still means its row', async ({
     window,
   }, testInfo) => {
     await goToRow(window)
-    await window.keyboard.press('Control+K')
-    await window.keyboard.press('Control+S')
+    await window.keyboard.press('ControlOrMeta+K')
+    await window.keyboard.press('ControlOrMeta+S')
     const shortcuts = window.locator('.keybindings-editor')
     await expect(shortcuts.getByRole('textbox').first()).toBeFocused()
     await window.keyboard.type('lobby.takeItOffTheList')
@@ -390,7 +395,7 @@ test.describe('the menu of keys', () => {
 
     await goToRow(window)
     await press(window, '?')
-    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expectMenuOfKeys(window)
     await window.keyboard.type('take it off')
     await expect(
       paletteEntry(window, 'Lobby: Take it off the list, X'),
