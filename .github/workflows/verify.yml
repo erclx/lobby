@@ -85,6 +85,9 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Fail on Purpose
+        run: exit 1
+
       - name: Decide on the Window Tests
         id: scope
         run: bash scripts/slow-scope.sh "$GITHUB_EVENT_NAME"
