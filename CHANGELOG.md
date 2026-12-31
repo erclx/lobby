@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.3](https://github.com/erclx/lobby/compare/v0.0.2...v0.0.3) (2026-12-31)
+
+
+### Features
+
+* **list:** work the list with Vim keys ([#25](https://github.com/erclx/lobby/issues/25)) ([3945b13](https://github.com/erclx/lobby/commit/3945b13c7a01f3890af541653872292a207af8cf))
+* **windows:** close a project's window from the list ([#23](https://github.com/erclx/lobby/issues/23)) ([54a888a](https://github.com/erclx/lobby/commit/54a888abf878a2023d2b78efd49ab50bb874c9a9))
+
+
+### Bug Fixes
+
+* **list:** show every change when Linux cannot watch files ([#22](https://github.com/erclx/lobby/issues/22)) ([352452a](https://github.com/erclx/lobby/commit/352452a645e1cbd46258ce220fd4d22040076e88))
+
 ## [0.0.2](https://github.com/erclx/lobby/compare/v0.0.1...v0.0.2) (2026-12-29)
 
 
