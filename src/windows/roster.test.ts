@@ -238,4 +238,62 @@ describe('the open windows', () => {
 
     await expect(roster.ready).resolves.toBeUndefined()
   })
+
+  describe('asking one of them', () => {
+    async function openAnswering(
+      pid: number,
+      window: OpenWindow,
+      close: () => unknown,
+    ): Promise<() => void> {
+      const answers = { folders: () => window, close }
+      const stop = await listenAsWindow(windows, answers, pid)
+      stops.push(stop)
+      await roster.look()
+      return stop
+    }
+
+    it('asks the window that holds the project', async () => {
+      await openAnswering(7, showing('alpha'), () => 'from alpha')
+      await openAnswering(8, showing('bravo'), () => 'from bravo')
+
+      expect(await roster.ask(path.join(root, 'bravo'), 'close')).toEqual({
+        ok: true,
+        answer: 'from bravo',
+      })
+    })
+
+    it('waits longer than a look at the list does', async () => {
+      const slowly = () =>
+        new Promise((resolve) => setTimeout(() => resolve('late'), 800))
+      await openAnswering(7, showing('alpha'), slowly)
+
+      expect(await roster.ask(path.join(root, 'alpha'), 'close')).toEqual({
+        ok: true,
+        answer: 'late',
+      })
+    })
+
+    it('says a window is gone that closed, or never was', async () => {
+      const stop = await openAnswering(7, showing('alpha'), () => 'closing')
+      stop()
+
+      const closed = await roster.ask(path.join(root, 'alpha'), 'close')
+      const never = await roster.ask(path.join(root, 'bravo'), 'close')
+
+      expect(closed).toMatchObject({ code: 'gone' })
+      expect(never).toMatchObject({ code: 'gone' })
+    })
+
+    it(
+      'gives up on a window that never answers',
+      { timeout: 10_000 },
+      async () => {
+        await openAnswering(7, showing('alpha'), () => new Promise(() => {}))
+
+        expect(
+          await roster.ask(path.join(root, 'alpha'), 'close'),
+        ).toMatchObject({ code: 'silent' })
+      },
+    )
+  })
 })

@@ -39,7 +39,7 @@ export type Reply =
 /** What a window says to each question, by the question's name. */
 export type Answers = Readonly<Record<string, () => unknown>>
 
-const GONE: Reply = {
+export const GONE: Reply = {
   ok: false,
   code: 'gone',
   message: 'That window is closed.',
