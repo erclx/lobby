@@ -70,9 +70,11 @@ describe('watching a folder', () => {
   it('hears a change', async () => {
     start()
 
-    await swap('two')
-
-    await vi.waitFor(() => expect(heard).toHaveBeenCalled(), SOON)
+    // A Mac begins to watch a moment after it says so, and misses a first save
+    await vi.waitFor(async () => {
+      await swap('two')
+      expect(heard).toHaveBeenCalled()
+    }, SOON)
   })
 
   it('hears each change when it is refused a watcher', async () => {
