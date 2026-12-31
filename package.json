@@ -243,6 +243,242 @@
       {
         "command": "lobby.goToNextWaiting",
         "key": "alt+shift+l"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.focusTheList"
+      },
+      {
+        "command": "lobby.takeItOffTheList",
+        "key": "d d",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
       }
     ],
     "configurationDefaults": {

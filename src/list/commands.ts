@@ -10,6 +10,7 @@ import type { LineUp } from '../windows/line-up'
 import type { PutBack } from '../windows/spot'
 import { chooseIcon } from './choose-icon'
 import { isGone, realFolder } from './folder'
+import type { KeyboardRow } from './keyboard-row'
 import {
   addProject,
   type Answer,
@@ -25,7 +26,7 @@ import {
 } from './projects'
 import { findProjects, searchFolder } from './search'
 import { ListError, NEWER_LIST, type Store } from './store'
-import { type ListView, openFolder, type ProjectRow } from './view'
+import { type ListView, openFolder, type ProjectRow, type Row } from './view'
 
 /** A second click this soon was meant for the row that just went. */
 const DOUBLE_CLICK_MS = 500
@@ -36,8 +37,17 @@ const FIND_FOLDER = 'Find the folder'
 
 const NO_LINE_UP = 'Lobby can line up windows on Windows only, for now.'
 
+/** What a key in the list passes, so it means the row the keyboard is on. */
+interface FromList {
+  from: 'list'
+}
+
 /** What a command acts on, being a row of the list or a folder alone. */
 type Target = ProjectRow | { folder: string }
+
+function isFromList(target?: Target | FromList): target is FromList {
+  return target !== undefined && 'from' in target && target.from === 'list'
+}
 
 interface Choice extends vscode.QuickPickItem {
   /** The project's folder, missing on the item that browses for one. */
@@ -150,6 +160,7 @@ export function registerCommands(
   switcher: Switcher,
   /** Missing where Lobby cannot move windows. */
   lineUp: LineUp | undefined,
+  keyboard: KeyboardRow<Row>,
 ): vscode.Disposable[] {
   let lastTaken = -Infinity
 
@@ -263,6 +274,15 @@ export function registerCommands(
     else void vscode.window.showInformationMessage(says)
   }
 
+  /** Takes off the row the keyboard is on, and leaves it on the next one. */
+  async function takeOffByKey(): Promise<void> {
+    const row = await keyboard.ask()
+    if (row?.kind !== 'project') return
+    const place = view.rows.findIndex(({ folder }) => folder === row.folder)
+    await takeOff(row.folder)
+    await view.focusRow(place)
+  }
+
   async function chooseGone(): Promise<string | undefined> {
     const gone = view.projects.filter((project) => project.isGone)
     if (gone.length === 0) {
@@ -365,12 +385,23 @@ export function registerCommands(
       await remember(windows, id)
       sayWithUndo(says, id)
     },
-    undo: () => undo(),
+    undo: () => keyboard.inTurn(() => undo()),
     openTheListFile: () => openListFile(store),
   }
+
+  /** What a key in the list does instead, where it needs the keyboard's row. */
+  const byKey: Record<string, () => Promise<void>> = {
+    takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
+  }
+
   return Object.entries(commands).map(([name, run]) =>
-    vscode.commands.registerCommand(`lobby.${name}`, (row?: Target) =>
-      explain(store, () => run(row)),
+    vscode.commands.registerCommand(
+      `lobby.${name}`,
+      (target?: Target | FromList) =>
+        explain(store, () => {
+          if (!isFromList(target)) return run(target)
+          return byKey[name]?.() ?? run()
+        }),
     ),
   )
 }

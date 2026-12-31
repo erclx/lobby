@@ -5,6 +5,7 @@ import * as vscode from 'vscode'
 import type { Machine } from './claude/sessions'
 import { registerCommands } from './list/commands'
 import { showFirstRun } from './list/first-run'
+import { createKeyboardRow } from './list/keyboard-row'
 import { createStore, listFolder } from './list/store'
 import { createListView } from './list/view'
 import { createNumbers } from './waiting/numbers'
@@ -83,6 +84,12 @@ export async function activate(
   const roster = createRoster(windows)
   const switcher = createSwitcher(roster)
   const view = createListView(store, switcher)
+  const keyboard = createKeyboardRow({
+    selected: () => view.selected,
+    toggle: async () => {
+      await vscode.commands.executeCommand('list.toggleSelection')
+    },
+  })
   const lineUp = prepareLineUp(roster)
   if (lineUp) {
     void vscode.commands.executeCommand('setContext', 'lobby.canLineUp', true)
@@ -93,7 +100,7 @@ export async function activate(
     switcher.onDidChange(() => view.redraw()),
     createNumbers(view, switcher, machine),
     createCloser(switcher, roster, machine),
-    ...registerCommands(store, view, switcher, lineUp),
+    ...registerCommands(store, view, switcher, lineUp, keyboard),
     vscode.commands.registerCommand(
       'lobby.focusTheList',
       (args?: FocusArgs) => {
