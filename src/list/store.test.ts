@@ -285,25 +285,39 @@ describe('the list file', () => {
     expect(list.projects).toHaveLength(151)
   }, 30_000)
 
-  it.runIf(process.platform === 'win32')(
-    'waits for a program that has it open, and says so when it never ends',
-    async () => {
-      const store = createStore(folder)
-      await store.change(addAlpha)
-      const text = await readFile(file, 'utf8')
+  describe.runIf(process.platform === 'win32')(
+    'with the list held open',
+    () => {
       const addBravo = (list: ProjectList) =>
         addProject(list, '/made-up/bravo', 'two', (project) => project)
-      const holder = await open(file)
 
-      await expect(store.change(addBravo)).rejects.toMatchObject({
-        code: 'unwritable',
-      })
-      expect(await readFile(file, 'utf8')).toBe(text)
+      it('is saved once the program that has it is done', async () => {
+        const store = createStore(folder)
+        await store.change(addAlpha)
+        const holder = await open(file)
 
-      const saving = store.change(addBravo)
-      await pause(300)
-      await holder.close()
-      expect(await saving).toMatchObject({ changed: true })
+        const [{ changed }] = await Promise.all([
+          store.change(addBravo),
+          pause(2_000).then(() => holder.close()),
+        ])
+
+        expect(changed).toBe(true)
+        expect((await store.read()).list.projects).toHaveLength(2)
+      }, 30_000)
+
+      it('says so when that program never ends, and stays whole', async () => {
+        const store = createStore(folder)
+        await store.change(addAlpha)
+        const text = await readFile(file, 'utf8')
+        const holder = await open(file)
+
+        await expect(store.change(addBravo)).rejects.toMatchObject({
+          code: 'unwritable',
+        })
+
+        await holder.close()
+        expect(await readFile(file, 'utf8')).toBe(text)
+      }, 30_000)
     },
   )
 
