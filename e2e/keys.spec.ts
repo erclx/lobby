@@ -368,7 +368,7 @@ test.describe('the menu of keys', () => {
     await window.keyboard.press('Enter')
     await expect(row).toHaveCount(0)
     await window.screenshot({ path: testInfo.outputPath('changed.png') })
-    await window.keyboard.press('Escape')
+    await window.getByRole('button', { name: 'Close Modal Editor' }).click()
     await expect(shortcuts).toBeHidden()
 
     await goToRow(window)
@@ -404,7 +404,8 @@ test.describe('typing', () => {
     await expect(inputBox(window).getByRole('textbox')).toHaveValue(letters)
     await window.keyboard.press('Escape')
 
-    await goToRow(window)
+    // Back on the list by itself. Another Alt+L could land in the filter's way.
+    await expect(keyboardRow(window)).toBeVisible()
     await window.keyboard.press('F3')
     const filter = lobbySection(window).getByRole('textbox')
     await expect(filter).toBeFocused()
