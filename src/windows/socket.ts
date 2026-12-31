@@ -3,11 +3,18 @@ import { rmSync } from 'node:fs'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer, type Socket } from 'node:net'
 import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { codeOf, patiently } from '../list/store'
 
 /** Long enough for a busy window, and short enough for a list to wait on. */
 const PATIENCE_MS = 500
+
+/**
+ * A window that was held up reads the question first, and only then hears that
+ * the one who asked gave up. This leaves it time for the second.
+ */
+const HANGUP_MS = 100
 
 const SOCKET = '.sock'
 
@@ -37,11 +44,11 @@ export type Reply =
     }
 
 /**
- * What a window says to each question, by the question's name. A slow answer
- * can check that somebody still waits for it before it changes anything.
+ * What a window says to each question, by the question's name. An answer can
+ * check that somebody still waits for it before it changes anything.
  */
 export type Answers = Readonly<
-  Record<string, (isAwaited: () => boolean) => unknown>
+  Record<string, (isAwaited: () => Promise<boolean>) => unknown>
 >
 
 export const GONE: Reply = {
@@ -81,7 +88,7 @@ function parse(line: string): object {
 async function answer(
   line: string,
   answers: Answers,
-  isAwaited: () => boolean,
+  isAwaited: () => Promise<boolean>,
 ): Promise<Reply> {
   const question = parse(line)
   const name = 'ask' in question ? String(question.ask) : ''
@@ -158,7 +165,10 @@ export async function listenAsWindow(
     // The one who asked can leave before the answer
     socket.on('error', () => socket.destroy())
     onLine(socket, async (line) => {
-      const reply = await answer(line, answers, () => !socket.destroyed)
+      const reply = await answer(line, answers, async () => {
+        await pause(HANGUP_MS)
+        return !socket.destroyed
+      })
       socket.end(`${JSON.stringify(reply)}\n`)
     })
   })

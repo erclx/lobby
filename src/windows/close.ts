@@ -49,14 +49,19 @@ function claudeHere(machine: Machine): Promise<ClaudeAtWork> {
   })
 }
 
+/** Closes only while somebody waits, since others were told it stays open. */
+async function closeIfAwaited(
+  isAwaited: () => Promise<boolean>,
+): Promise<Closing> {
+  return (await isAwaited()) ? closeSoon() : 'unsure'
+}
+
 async function closeIfQuiet(
   machine: Machine,
-  isAwaited: () => boolean = () => true,
+  isAwaited: () => Promise<boolean>,
 ): Promise<Closing> {
   const claude = await claudeHere(machine)
-  if (claude !== 'quiet') return claude
-  // Whoever gave up on this answer was told that nobody could check
-  return isAwaited() ? closeSoon() : 'unsure'
+  return claude === 'quiet' ? closeIfAwaited(isAwaited) : claude
 }
 
 /** What this window says when another one wants it closed. */
@@ -64,7 +69,7 @@ export function answerClose(machine: Machine): Answers {
   return {
     claude: () => claudeHere(machine),
     close: (isAwaited) => closeIfQuiet(machine, isAwaited),
-    'close-anyway': closeSoon,
+    'close-anyway': closeIfAwaited,
   }
 }
 
@@ -103,15 +108,15 @@ export function createCloser(
     const name = projectName(folder)
     const isHere = switcher.stateOf(real) === 'here'
     const said = isHere
-      ? await closeIfQuiet(machine)
+      ? await closeIfQuiet(machine, async () => true)
       : readClosing(await roster.ask(real, 'close'))
     if (said === 'closing' || !(await agrees(name, said))) return
     if (isHere) {
       closeSoon()
       return
     }
-    const reply = await roster.ask(real, 'close-anyway')
-    if (reply.ok || reply.code === 'gone') return
+    const last = readClosing(await roster.ask(real, 'close-anyway'))
+    if (last === 'closing') return
     void vscode.window.showWarningMessage(
       `The window of ${name} did not answer, so it is still open. Close it there.`,
     )
