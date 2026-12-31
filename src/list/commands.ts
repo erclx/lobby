@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import * as vscode from 'vscode'
 
+import type { CloseWindow } from '../windows/close'
 import { DesktopError } from '../windows/desktop'
 import type { Switcher } from '../windows/go'
 import type { LineUp } from '../windows/line-up'
@@ -162,15 +163,27 @@ async function openListFile({ file }: Store): Promise<void> {
   await vscode.window.showTextDocument(vscode.Uri.file(file))
 }
 
-export function registerCommands(
-  store: Store,
-  view: ListView,
-  switcher: Switcher,
+/** What the commands work with. */
+interface Parts {
+  store: Store
+  view: ListView
+  switcher: Switcher
   /** Missing where Lobby cannot move windows. */
-  lineUp: LineUp | undefined,
-  keyboard: KeyboardRow<Row>,
-  number: TypedNumber,
-): vscode.Disposable[] {
+  lineUp: LineUp | undefined
+  closeWindow: CloseWindow
+  keyboard: KeyboardRow<Row>
+  number: TypedNumber
+}
+
+export function registerCommands({
+  store,
+  view,
+  switcher,
+  lineUp,
+  closeWindow,
+  keyboard,
+  number,
+}: Parts): vscode.Disposable[] {
   let lastTaken = -Infinity
 
   async function save(
@@ -363,6 +376,10 @@ export function registerCommands(
     }
   }
 
+  function takeItBack(): Promise<void> {
+    return keyboard.inTurn(() => undo())
+  }
+
   const commands: Record<string, (row?: Target) => Promise<void>> = {
     async addProject() {
       const folder = searched()
@@ -403,6 +420,11 @@ export function registerCommands(
       if (folder) await changeIcon(folder)
       else void vscode.window.showInformationMessage('Open a project first.')
     },
+    async closeTheWindow(row) {
+      const folder = row?.folder ?? openFolder()
+      if (folder) await closeWindow(folder)
+      else void vscode.window.showInformationMessage('Open a project first.')
+    },
     async lineUpWindows() {
       if (!lineUp) {
         void vscode.window.showInformationMessage(NO_LINE_UP)
@@ -423,7 +445,7 @@ export function registerCommands(
       await remember(windows, id)
       sayWithUndo(says, id)
     },
-    undo: () => keyboard.inTurn(() => undo()),
+    undo: takeItBack,
     openTheListFile: () => openListFile(store),
   }
 
@@ -448,6 +470,9 @@ export function registerCommands(
     takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
     findTheFolder: onItsRow(({ folder }) => findFolder(folder)),
     changeTheIcon: onItsRow(({ folder }) => changeIcon(folder)),
+    closeTheWindow: onItsRow(({ folder }) => closeWindow(folder)),
+    // At once, or a key pressed right after it would go first
+    undo: takeItBack,
     goToTheProject: (count) => keyboard.inTurn(() => clickRow(count)),
     searchTheList: afterTheRest(() => search(true)),
   }

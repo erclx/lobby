@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { expect, type Locator, type Page } from '@playwright/test'
@@ -99,6 +100,35 @@ export function message(window: Page, text: string): Locator {
 /** The box at the top that commands open. */
 export function inputBox(window: Page): Locator {
   return window.locator('.quick-input-widget')
+}
+
+/** One line of the Command Palette. */
+export function paletteEntry(window: Page, name: string): Locator {
+  return inputBox(window).getByRole('option', { name })
+}
+
+/**
+ * Gives a command of the list the key Ctrl+F9, which works everywhere, and
+ * waits until the menu of keys shows it by the command's title.
+ */
+export async function bindKey(
+  window: Page,
+  home: string,
+  command: string,
+  title: string,
+): Promise<void> {
+  await writeFile(
+    path.join(home, 'user/User/keybindings.json'),
+    JSON.stringify([{ key: 'ctrl+f9', command, args: { from: 'list' } }]),
+  )
+  await expect(async () => {
+    await window.keyboard.press('Shift+Slash')
+    await expect(
+      paletteEntry(window, `Lobby: ${title}, Control+F9`),
+    ).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  await window.keyboard.press('Escape')
+  await expect(inputBox(window)).toBeHidden()
 }
 
 function terminal(window: Page): Locator {

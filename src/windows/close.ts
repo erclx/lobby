@@ -3,7 +3,7 @@ import * as vscode from 'vscode'
 import { type Machine, readSessions } from '../claude/sessions'
 import { realFolder } from '../list/folder'
 import { projectName } from '../list/projects'
-import { type Switcher, thisWindow } from './go'
+import type { Switcher } from './go'
 import { type ClaudeAtWork, claudeInWindow } from './owner'
 import { readParents } from './processes'
 import type { Roster } from './roster'
@@ -92,18 +92,16 @@ async function agrees(
   return picked !== undefined && picked.label !== KEEP
 }
 
+/** Closes a project's window, given its folder. */
+export type CloseWindow = (folder: string) => Promise<void>
+
 /** Closes a project's window from the list, and asks before it stops Claude. */
 export function createCloser(
   switcher: Switcher,
   roster: Roster,
   machine: Machine,
-): vscode.Disposable {
-  async function close(row?: { folder: string }): Promise<void> {
-    const folder = row?.folder ?? thisWindow().folders[0]
-    if (!folder) {
-      void vscode.window.showInformationMessage('Open a project first.')
-      return
-    }
+): CloseWindow {
+  return async (folder) => {
     const real = realFolder(folder)
     const name = projectName(folder)
     const isHere = switcher.stateOf(real) === 'here'
@@ -121,6 +119,4 @@ export function createCloser(
       `The window of ${name} did not answer, so it is still open. Close it there.`,
     )
   }
-
-  return vscode.commands.registerCommand('lobby.closeTheWindow', close)
 }

@@ -104,8 +104,15 @@ export async function activate(
     view,
     switcher.onDidChange(() => view.redraw()),
     createNumbers(view, switcher, machine),
-    createCloser(switcher, roster, machine),
-    ...registerCommands(store, view, switcher, lineUp, keyboard, number),
+    ...registerCommands({
+      store,
+      view,
+      switcher,
+      lineUp,
+      closeWindow: createCloser(switcher, roster, machine),
+      keyboard,
+      number,
+    }),
     ...registerKeys(view, switcher, keyboard, number),
     registerCommand('focusTheList', async (args?: FocusArgs) => {
       number.drop()

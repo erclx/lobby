@@ -3,7 +3,14 @@ import path from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import { goToRow, inputBox, openTerminal, projectRow } from './support/lobby'
+import {
+  bindKey,
+  goToRow,
+  inputBox,
+  keyboardRow,
+  openTerminal,
+  projectRow,
+} from './support/lobby'
 import { answerAsClaude, type MadeUpSession } from './support/situation'
 import { type Desktop, expect, test } from './support/window'
 
@@ -163,5 +170,22 @@ test.describe('without Claude Code', () => {
     await pressClose(window, 'bravo')
 
     await closed
+  })
+
+  test('closes the row the keyboard is on by a key of your own', async ({
+    window,
+    desktop,
+    home,
+  }) => {
+    const { bravo } = await openBravo(desktop, window, home)
+    await bindKey(window, home, 'lobby.closeTheWindow', 'Close window')
+    await window.keyboard.press('j')
+    await expect(keyboardRow(window)).toContainText('bravo')
+
+    const closed = bravo.waitForEvent('close')
+    await window.keyboard.press('Control+F9')
+
+    await closed
+    expect(window.isClosed()).toBe(false)
   })
 })
