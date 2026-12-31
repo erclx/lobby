@@ -2,11 +2,13 @@ import { homedir } from 'node:os'
 
 import * as vscode from 'vscode'
 
+import type { Machine } from './claude/sessions'
 import { registerCommands } from './list/commands'
 import { showFirstRun } from './list/first-run'
 import { createStore, listFolder } from './list/store'
 import { createListView } from './list/view'
 import { createNumbers } from './waiting/numbers'
+import { answerClose, createCloser } from './windows/close'
 import { createDesktop, hasDesktop, startPowerShell } from './windows/desktop'
 import script from './windows/desktop.ps1'
 import { createSwitcher, thisWindow } from './windows/go'
@@ -53,10 +55,14 @@ function prepareLineUp(roster: Roster): LineUp | undefined {
   })
 }
 
-/** Lets the other windows ask this one what it has open. */
-async function answerWindows(folder: string): Promise<vscode.Disposable> {
+/** Lets the other windows ask this one what it has open, or to close. */
+async function answerWindows(
+  folder: string,
+  machine: Machine,
+): Promise<vscode.Disposable> {
   try {
-    return { dispose: await listenAsWindow(folder, answerFolders(thisWindow)) }
+    const answers = { ...answerFolders(thisWindow), ...answerClose(machine) }
+    return { dispose: await listenAsWindow(folder, answers) }
   } catch {
     // Too long a path, say. This window can still switch, and reads as closed.
     return { dispose() {} }
@@ -68,6 +74,11 @@ export async function activate(
 ): Promise<void> {
   const folder = listFolder(process.env, homedir())
   const windows = windowsFolder(folder)
+  const machine = {
+    platform: process.platform,
+    home: homedir(),
+    env: process.env,
+  }
   const store = createStore(folder)
   const roster = createRoster(windows)
   const switcher = createSwitcher(roster)
@@ -80,11 +91,8 @@ export async function activate(
     switcher,
     view,
     switcher.onDidChange(() => view.redraw()),
-    createNumbers(view, switcher, {
-      platform: process.platform,
-      home: homedir(),
-      env: process.env,
-    }),
+    createNumbers(view, switcher, machine),
+    createCloser(switcher, roster, machine),
     ...registerCommands(store, view, switcher, lineUp),
     vscode.commands.registerCommand(
       'lobby.focusTheList',
@@ -106,7 +114,7 @@ export async function activate(
       void roster.look()
     }),
   )
-  context.subscriptions.push(await answerWindows(windows))
+  context.subscriptions.push(await answerWindows(windows, machine))
   await showFirstRun(store)
   context.subscriptions.push({
     dispose: store.watch(() => void view.refresh()),

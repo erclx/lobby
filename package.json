@@ -129,6 +129,11 @@
         "category": "Lobby"
       },
       {
+        "command": "lobby.closeTheWindow",
+        "title": "Close window",
+        "category": "Lobby"
+      },
+      {
         "command": "lobby.lineUpWindows",
         "title": "Line up windows",
         "category": "Lobby",
@@ -183,6 +188,11 @@
           "command": "lobby.changeTheIcon",
           "when": "view == lobby.list && viewItem =~ /^project/",
           "group": "5_change"
+        },
+        {
+          "command": "lobby.closeTheWindow",
+          "when": "view == lobby.list && viewItem == projectOpen",
+          "group": "7_close"
         },
         {
           "command": "lobby.takeItOffTheList",
