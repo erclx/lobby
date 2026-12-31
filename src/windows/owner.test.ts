@@ -85,6 +85,13 @@ describe('whether closing a window stops Claude', () => {
     expect(await claudeInWindow(seeing([one]))).toBe('quiet')
   })
 
+  it('leaves out one in another window of a VS Code with no known parent', async () => {
+    const parents: Parents = new Map([...PARENTS, [40, undefined], [45, 40]])
+    const evidence = seeing([session(45)], { readParents: async () => parents })
+
+    expect(await claudeInWindow(evidence)).toBe('quiet')
+  })
+
   it.each([
     ['whose parent is hidden', 81],
     ['whose parent is on no list', 90],

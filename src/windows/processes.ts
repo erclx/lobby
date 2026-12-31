@@ -7,8 +7,8 @@ import { codeOf } from '../list/store'
 import { powerShellOptions, startPowerShell } from './desktop'
 
 /**
- * Each running process with the one that started it. It is 0 when none did or
- * that one ended, and missing when this system does not say.
+ * Each running process with the one that started it. It is 0 at the top, and
+ * missing when nobody can say, such as when that one ended.
  */
 export type Parents = ReadonlyMap<number, number | undefined>
 
@@ -18,9 +18,13 @@ const PATIENCE_MS = 5000
 /** What reading a process that just ended fails with. */
 const GONE: readonly unknown[] = ['ENOENT', 'ESRCH']
 
+/** Prints a process, its parent, when it started in ms, and its name. */
 const ON_WINDOWS = `$ErrorActionPreference = 'Stop'
-Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId |
-  ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }`
+Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, Name |
+  ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([long]($_.CreationDate.Ticks / 10000)) $($_.Name)" }`
+
+/** What starts everything else on Windows, after its own parent ended. */
+const TOP_ON_WINDOWS = /^(explorer|wininit)\.exe$/i
 
 /** Reads the parent of one process on Linux, or nothing when it is hidden. */
 async function parentInProc(pid: string): Promise<number | undefined | 'gone'> {
@@ -48,13 +52,26 @@ async function fromProc(): Promise<Parents> {
   return parents
 }
 
-/** Reads lines of two numbers, being a process and its parent. */
-function fromLines(printed: string): Map<number, number> {
-  const parents = new Map<number, number>()
-  for (const [, pid, parent] of printed.matchAll(/^\s*(\d+)\s+(\d+)\s*$/gm)) {
-    parents.set(Number(pid), Number(parent))
-  }
-  return parents
+/**
+ * Reads what Windows printed, which goes on naming a parent that ended. Git
+ * Bash ends the one that starts a script, so such a line leads nowhere known.
+ */
+export function readWindowsTable(printed: string): Parents {
+  const lines = printed.matchAll(/^(\d+) (\d+) (\d+) (.*?)\r?$/gm)
+  const table = new Map(
+    [...lines].map(([, pid, parent, started, name = '']) => [
+      Number(pid),
+      { parent: Number(parent), started: Number(started), name },
+    ]),
+  )
+  return new Map(
+    [...table].map(([pid, { parent, started, name }]) => {
+      if (TOP_ON_WINDOWS.test(name)) return [pid, 0]
+      const above = table.get(parent)
+      // A younger one only got the number of the parent that ended
+      return [pid, above && above.started <= started ? parent : undefined]
+    }),
+  )
 }
 
 async function fromWindows({ platform, home, env }: Machine): Promise<Parents> {
@@ -64,12 +81,7 @@ async function fromWindows({ platform, home, env }: Machine): Promise<Parents> {
     timeout: PATIENCE_MS,
     maxBuffer: 16 * 1024 * 1024,
   })
-  const parents = fromLines(stdout)
-  // Windows goes on naming a parent that ended, which leads nowhere
-  for (const [pid, parent] of parents) {
-    if (!parents.has(parent)) parents.set(pid, 0)
-  }
-  return parents
+  return readWindowsTable(stdout)
 }
 
 async function fromPs(): Promise<Parents> {
@@ -78,7 +90,8 @@ async function fromPs(): Promise<Parents> {
     ['-axo', 'pid=,ppid='],
     { timeout: PATIENCE_MS, maxBuffer: 16 * 1024 * 1024 },
   )
-  return fromLines(stdout)
+  const lines = stdout.matchAll(/^\s*(\d+)\s+(\d+)\s*$/gm)
+  return new Map([...lines].map(([, pid, up]) => [Number(pid), Number(up)]))
 }
 
 function readTable(machine: Machine): Promise<Parents> {

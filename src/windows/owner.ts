@@ -18,23 +18,30 @@ export interface Evidence {
  */
 export const LOOK_MS = process.platform === 'win32' ? 4000 : 1500
 
-/** Follows one process up to this window, or to where it came from instead. */
+/** A process and those above it, nearest first, as far as anybody can say. */
+function lineOf(pid: number, parents: Parents): number[] {
+  const line = new Set<number>()
+  let at: number | undefined = pid
+  while (at !== undefined && !line.has(at)) {
+    line.add(at)
+    at = parents.get(at)
+  }
+  return [...line]
+}
+
+/** Tells whether one process runs in this window, going by its line. */
 function trace(
   pid: number,
-  own: ReadonlySet<number>,
+  own: readonly number[],
   parents: Parents,
 ): ClaudeAtWork {
   // It ended since Claude Code named it, so nothing is left to stop
   if (!parents.has(pid)) return 'quiet'
-  const seen = new Set<number>()
-  let at: number | undefined = pid
-  while (at !== undefined && !seen.has(at)) {
-    if (own.has(at)) return 'running'
-    if (at === 0) return 'quiet'
-    seen.add(at)
-    at = parents.get(at)
-  }
-  return 'unsure'
+  const line = lineOf(pid, parents)
+  if (line.some((at) => own.includes(at))) return 'running'
+  // Meeting what started this window without passing it means another branch
+  const above = own.flatMap((at) => lineOf(at, parents))
+  return line.some((at) => at === 0 || above.includes(at)) ? 'quiet' : 'unsure'
 }
 
 async function look({
@@ -51,7 +58,7 @@ async function look({
   // Reading processes is slow on Windows, and mostly nobody is at work
   if (atWork.length === 0) return 'quiet'
   const [own, parents] = await Promise.all([ownProcesses(), readParents()])
-  const found = atWork.map((pid) => trace(pid, new Set(own), parents))
+  const found = atWork.map((pid) => trace(pid, own, parents))
   if (found.includes('running')) return 'running'
   return found.includes('unsure') ? 'unsure' : 'quiet'
 }
