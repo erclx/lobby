@@ -33,5 +33,5 @@ An extension's key weighs 400 plus its place in that extension's own list, and t
 - A shortcut with no `when` works everywhere, so a plain letter would fire while typing in a file
 - VS Code holds back the first run of each command, and a second key then overtakes it, so `registerCommand` in `src/list/command.ts` runs each one empty at the start
 - `list.focusDown` with a number stays put when that goes past the end, so Lobby moves row by row
-- Of two keys for one command, the Command Palette shows the last in `package.json`
+- Of two keys for one command, a menu shows the last in `package.json`, unless the `when` of the other alone holds there
 - `Ctrl+F` in a list opens the find box of an open file, and the list's own filter is `F3` or `Ctrl+Alt+F`
