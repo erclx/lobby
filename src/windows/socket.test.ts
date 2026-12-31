@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import {
@@ -15,6 +15,7 @@ import { createConnection, createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { build } from 'esbuild'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { askWindow, listenAsWindow } from './socket'
@@ -95,6 +96,59 @@ describe('a window that is asked', () => {
       message: 'No name yet.',
     })
     expect(await askWindow(file, 'name')).toMatchObject({ ok: true })
+  })
+
+  describe('that is held up', () => {
+    let window: ChildProcess
+
+    beforeEach(async () => {
+      const program = path.join(path.dirname(folder), 'held-up.mjs')
+      await build({
+        entryPoints: ['src/windows/fixtures/held-up.ts'],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: program,
+      })
+      window = spawn(process.execPath, [program, folder, '7'], {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      })
+      expect(await nextLine()).toBe('listening')
+    })
+
+    afterEach(async () => {
+      const ended = once(window, 'exit')
+      window.kill()
+      await ended
+    })
+
+    async function nextLine(): Promise<string> {
+      if (!window.stdout) throw new Error('It prints nothing')
+      const [text] = await once(window.stdout, 'data')
+      return String(text).trim()
+    }
+
+    it('knows that the one who asked gave up', async () => {
+      window.stdin?.write('hold\n')
+      expect(await nextLine()).toBe('held up')
+      const answered = nextLine()
+
+      expect(await askWindow(file, 'close', 200)).toMatchObject({
+        code: 'silent',
+      })
+
+      expect(await answered).toBe('awaited: false')
+    })
+
+    it('knows that somebody still waits', async () => {
+      window.stdin?.write('hold\n')
+      expect(await nextLine()).toBe('held up')
+      const answered = nextLine()
+
+      expect(await askWindow(file, 'close', 5000)).toMatchObject({ ok: true })
+
+      expect(await answered).toBe('awaited: true')
+    })
   })
 
   it('answers a line that is no question', async () => {

@@ -69,6 +69,26 @@ export async function startPowerShell(
   return { file: stdout.trim(), args }
 }
 
+/**
+ * How PowerShell runs, from the home folder and without `PSModulePath`. Set by
+ * a newer PowerShell, that has the old one load parts it cannot run.
+ */
+export function powerShellOptions({
+  home,
+  env,
+}: {
+  home: string
+  env: NodeJS.ProcessEnv
+}): { cwd: string; env: NodeJS.ProcessEnv; windowsHide: true } {
+  return {
+    cwd: home,
+    env: Object.fromEntries(
+      Object.entries(env).filter(([name]) => !/^PSModulePath$/i.test(name)),
+    ),
+    windowsHide: true,
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -147,20 +167,13 @@ export function createDesktop(
     patience = PATIENCE_MS,
   }: { home: string; env: NodeJS.ProcessEnv; patience?: number | undefined },
 ): Desktop {
-  // Set by a newer PowerShell, it has the old one load parts it cannot run
-  const clean = Object.fromEntries(
-    Object.entries(env).filter(([name]) => !/^PSModulePath$/i.test(name)),
-  )
+  const options = powerShellOptions({ home, env })
   return {
     async move(decide) {
       const { file, args } = await start().catch((error: unknown) => {
         throw new DesktopError(error instanceof Error ? error.message : '')
       })
-      const child = spawn(file, args, {
-        cwd: home,
-        env: clean,
-        windowsHide: true,
-      })
+      const child = spawn(file, args, options)
       let timer: NodeJS.Timeout | undefined
       const late = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {

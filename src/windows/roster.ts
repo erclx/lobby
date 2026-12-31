@@ -4,7 +4,15 @@ import path from 'node:path'
 
 import { realFolder } from '../list/folder'
 import { watchFolder } from '../list/watch'
-import { type Answers, askWindow, isSocketName, socketName } from './socket'
+import { LOOK_MS } from './owner'
+import {
+  type Answers,
+  askWindow,
+  GONE,
+  isSocketName,
+  type Reply,
+  socketName,
+} from './socket'
 
 /** The question every window answers with what it has open. */
 const FOLDERS = 'folders'
@@ -12,6 +20,9 @@ const FOLDERS = 'folders'
 /** How long to leave a window that has yet to answer, doubled each time. */
 const FIRST_RETRY_MS = 500
 const LAST_RETRY_MS = 10_000
+
+/** Past the time a window looks for Claude, so a slow look is no silence. */
+const ANSWER_MS = LOOK_MS + 500
 
 /** What one window has open. */
 export interface OpenWindow {
@@ -28,6 +39,8 @@ export interface Roster {
   readonly ready: Promise<void>
   /** The window holding a project, given the folder its links lead to. */
   windowOf(real: string): OpenWindow | undefined
+  /** Asks the window holding a project one thing, which can take seconds. */
+  ask(real: string, question: string): Promise<Reply>
   /** Every other window that answered. */
   windows(): readonly OpenWindow[]
   /** Asks every window again. */
@@ -92,12 +105,15 @@ export function createRoster(
     if (!isWatching || windows.has(name) || retries.has(name)) return
     const timer = setTimeout(() => {
       retries.delete(name)
-      void ask(name, Math.min(wait * 2, LAST_RETRY_MS))
+      void askFolders(name, Math.min(wait * 2, LAST_RETRY_MS))
     }, wait)
     retries.set(name, timer)
   }
 
-  async function ask(name: string, wait = FIRST_RETRY_MS): Promise<void> {
+  async function askFolders(
+    name: string,
+    wait = FIRST_RETRY_MS,
+  ): Promise<void> {
     const reply = await askWindow(path.join(folder, name), FOLDERS)
     if (!reply.ok) {
       // A slow window is still there, so what it said last stands
@@ -123,13 +139,19 @@ export function createRoster(
     }
   }
 
+  /** The window holding a project, by the name of its socket. */
+  function holding(real: string): [string, Known] | undefined {
+    const found = [...windows].filter(([, { reals }]) => reals.includes(real))
+    return found.find(([, { reals }]) => reals.length === 1) ?? found[0]
+  }
+
   async function look(): Promise<void> {
     const names = await socketsIn(folder)
     for (const name of [...windows.keys()]) {
       if (!names.includes(name)) forget(name)
     }
     const others = names.filter((name) => name !== socketName(pid))
-    await Promise.all(others.map((name) => ask(name)))
+    await Promise.all(others.map((name) => askFolders(name)))
     settle()
   }
 
@@ -137,13 +159,12 @@ export function createRoster(
     ready,
     look,
 
-    windowOf(real) {
-      const holding = [...windows.values()].filter(({ reals }) =>
-        reals.includes(real),
-      )
-      const found =
-        holding.find(({ reals }) => reals.length === 1) ?? holding[0]
-      return found?.open
+    windowOf: (real) => holding(real)?.[1].open,
+
+    async ask(real, question) {
+      const [name] = holding(real) ?? []
+      if (name === undefined) return GONE
+      return askWindow(path.join(folder, name), question, ANSWER_MS)
     },
 
     windows: () => [...windows.values()].map(({ open }) => open),

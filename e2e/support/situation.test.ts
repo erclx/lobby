@@ -14,7 +14,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import tasks from '../../.vscode/tasks.json'
 import { createStore, listFolder } from '../../src/list/store'
-import { buildSituation, readSituation, SITUATION_NAMES } from './situation'
+import {
+  answerAsClaude,
+  buildSituation,
+  readSituation,
+  SITUATION_NAMES,
+} from './situation'
 
 describe('situation', () => {
   let home: string
@@ -158,6 +163,17 @@ describe('situation', () => {
         state: 'blocked',
         startedAt: expect.any(Number),
       })
+    })
+
+    it('answers with the process number a test sets', async () => {
+      const { env } = await buildSituation('projects', home)
+      await answerAsClaude(home, [
+        { folder: 'repos/bravo', kind: 'interactive', status: 'busy', pid: 61 },
+      ])
+
+      const answer = askClaude(env)?.split('\n')[1] ?? ''
+
+      expect(JSON.parse(answer)).toMatchObject([{ status: 'busy', pid: 61 }])
     })
 
     it('answers with a real one beside the programs it needs', async () => {

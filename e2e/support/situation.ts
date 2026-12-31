@@ -13,6 +13,8 @@ export interface MadeUpSession {
   kind: 'interactive' | 'background'
   /** What a live process does. A session without one has no process. */
   status?: 'busy' | 'waiting' | 'idle'
+  /** Its process. Without one, a live session gets a number nobody has. */
+  pid?: number
   /** How far the task of a background session is. */
   state?: 'working' | 'blocked' | 'done' | 'failed' | 'stopped'
 }
@@ -210,7 +212,7 @@ export async function answerAsClaude(
           ...fields,
           cwd: path.join(home, folder),
           startedAt: 1_767_225_600_000 + index,
-          ...(fields.status && { pid: 90_000 + index }),
+          ...(fields.status && { pid: fields.pid ?? 90_000 + index }),
         }))
   const file = path.join(claudeFolder(home), 'sessions.json')
   // Swapped in one step, or a read in between would find half an answer

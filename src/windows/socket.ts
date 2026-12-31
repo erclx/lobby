@@ -3,11 +3,18 @@ import { rmSync } from 'node:fs'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer, type Socket } from 'node:net'
 import path from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 
 import { codeOf, patiently } from '../list/store'
 
 /** Long enough for a busy window, and short enough for a list to wait on. */
 const PATIENCE_MS = 500
+
+/**
+ * A window that was held up reads the question first, and only then hears that
+ * the one who asked gave up. This leaves it time for the second.
+ */
+const HANGUP_MS = 100
 
 const SOCKET = '.sock'
 
@@ -36,10 +43,15 @@ export type Reply =
       message: string
     }
 
-/** What a window says to each question, by the question's name. */
-export type Answers = Readonly<Record<string, () => unknown>>
+/**
+ * What a window says to each question, by the question's name. An answer can
+ * check that somebody still waits for it before it changes anything.
+ */
+export type Answers = Readonly<
+  Record<string, (isAwaited: () => Promise<boolean>) => unknown>
+>
 
-const GONE: Reply = {
+export const GONE: Reply = {
   ok: false,
   code: 'gone',
   message: 'That window is closed.',
@@ -73,7 +85,11 @@ function parse(line: string): object {
   }
 }
 
-async function answer(line: string, answers: Answers): Promise<Reply> {
+async function answer(
+  line: string,
+  answers: Answers,
+  isAwaited: () => Promise<boolean>,
+): Promise<Reply> {
   const question = parse(line)
   const name = 'ask' in question ? String(question.ask) : ''
   const work = Object.hasOwn(answers, name) ? answers[name] : undefined
@@ -85,7 +101,7 @@ async function answer(line: string, answers: Answers): Promise<Reply> {
     }
   }
   try {
-    return { ok: true, answer: await work() }
+    return { ok: true, answer: await work(isAwaited) }
   } catch (error) {
     return {
       ok: false,
@@ -149,7 +165,11 @@ export async function listenAsWindow(
     // The one who asked can leave before the answer
     socket.on('error', () => socket.destroy())
     onLine(socket, async (line) => {
-      socket.end(`${JSON.stringify(await answer(line, answers))}\n`)
+      const reply = await answer(line, answers, async () => {
+        await pause(HANGUP_MS)
+        return !socket.destroyed
+      })
+      socket.end(`${JSON.stringify(reply)}\n`)
     })
   })
   await new Promise<void>((resolve, reject) => {
