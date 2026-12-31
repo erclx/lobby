@@ -7,13 +7,13 @@ description: How open windows find each other over sockets, how a click goes bac
 
 ## Overview
 
-Owns what is open, how you get there, and where the windows sit. VS Code tells an extension nothing about its other windows, so each window answers for itself over a small socket, and nothing leaves the machine. What a row shows is in `canon/context/list.md`, and what VS Code allows is in `canon/context/extension.md`.
+Owns what is open, how you get there, how a window closes, and where the windows sit. VS Code tells an extension nothing about its other windows, so each window answers for itself over a small socket, and nothing leaves the machine. What a row shows is in `canon/context/list.md`, and what VS Code allows is in `canon/context/extension.md`.
 
 ## Layout
 
 ### `src/windows/`
 
-Holds the socket each window listens on, the roster that asks them all, the switch itself, and lining up. Only the switch knows VS Code, so another program can use the rest.
+Holds the socket each window listens on, the roster that asks them all, the switch itself, closing, and lining up. Only `go.ts` and `close.ts` know VS Code, so another program can use the rest.
 
 - A window listens on `windows/<process number>.sock` in the list folder, or on Windows on the pipe that file names. Only you can ask it anything, and one that refuses is dead.
 - A question is one line of JSON, `{"ask":"folders"}`, and so is the answer. A window answers `unknown` to a question it does not know, so an older Lobby and a newer one can talk.

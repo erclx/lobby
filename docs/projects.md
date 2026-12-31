@@ -42,11 +42,11 @@ Closing a window ends every terminal in it. Lobby asks first in two cases, and s
 
 ### When it does not ask
 
-Any other window closes right away. A session in the background goes on without its window, so Lobby does not ask about it.
+Any other window closes right away. Lobby stays quiet about these on purpose:
 
-When Claude ends its turn on a question in plain text, Claude Code reports that session as idle, so Lobby does not ask. Run `claude --resume` in the project to bring that conversation back.
-
-Lobby asks only when you close a window from the list. The window's own close button belongs to VS Code.
+- **A session in the background:** it goes on without its window
+- **A question in plain text:** Claude Code reports a session that ended its turn on one as idle. Run `claude --resume` in the project to bring that conversation back.
+- **The window's own close button:** it belongs to VS Code, so Lobby never sees the click
 
 ## Change the order
 
