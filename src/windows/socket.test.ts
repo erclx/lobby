@@ -15,7 +15,7 @@ import { createConnection, createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { askWindow, listenAsWindow } from './socket'
 
@@ -95,6 +95,22 @@ describe('a window that is asked', () => {
       message: 'No name yet.',
     })
     expect(await askWindow(file, 'name')).toMatchObject({ ok: true })
+  })
+
+  it('knows whether somebody still waits for a slow answer', async () => {
+    let isAwaited = (): boolean => false
+    await openWindow({
+      slow: (check: () => boolean) => {
+        isAwaited = check
+        return new Promise(() => {})
+      },
+    })
+
+    const asking = askWindow(file, 'slow', 200)
+    await vi.waitFor(() => expect(isAwaited()).toBe(true))
+    await asking
+
+    await vi.waitFor(() => expect(isAwaited()).toBe(false))
   })
 
   it('answers a line that is no question', async () => {

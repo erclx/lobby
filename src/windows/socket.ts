@@ -36,8 +36,13 @@ export type Reply =
       message: string
     }
 
-/** What a window says to each question, by the question's name. */
-export type Answers = Readonly<Record<string, () => unknown>>
+/**
+ * What a window says to each question, by the question's name. A slow answer
+ * can check that somebody still waits for it before it changes anything.
+ */
+export type Answers = Readonly<
+  Record<string, (isAwaited: () => boolean) => unknown>
+>
 
 export const GONE: Reply = {
   ok: false,
@@ -73,7 +78,11 @@ function parse(line: string): object {
   }
 }
 
-async function answer(line: string, answers: Answers): Promise<Reply> {
+async function answer(
+  line: string,
+  answers: Answers,
+  isAwaited: () => boolean,
+): Promise<Reply> {
   const question = parse(line)
   const name = 'ask' in question ? String(question.ask) : ''
   const work = Object.hasOwn(answers, name) ? answers[name] : undefined
@@ -85,7 +94,7 @@ async function answer(line: string, answers: Answers): Promise<Reply> {
     }
   }
   try {
-    return { ok: true, answer: await work() }
+    return { ok: true, answer: await work(isAwaited) }
   } catch (error) {
     return {
       ok: false,
@@ -149,7 +158,8 @@ export async function listenAsWindow(
     // The one who asked can leave before the answer
     socket.on('error', () => socket.destroy())
     onLine(socket, async (line) => {
-      socket.end(`${JSON.stringify(await answer(line, answers))}\n`)
+      const reply = await answer(line, answers, () => !socket.destroyed)
+      socket.end(`${JSON.stringify(reply)}\n`)
     })
   })
   await new Promise<void>((resolve, reject) => {
