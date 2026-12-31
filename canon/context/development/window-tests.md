@@ -71,4 +71,5 @@ A window looks ready while VS Code is still reading files, so a key can land ear
 
 - The key that opens a terminal leaves the keyboard where it was while VS Code still looks for the machine's shells, so a test clicks into the terminal too
 - A file takes the keyboard when it opens, even from a terminal opened after it
+- In VS Code's first start on a Mac, a window asked to the front can stay behind, so each part there starts VS Code once before its tests
 - In VS Code's own file picker, the button goes up a folder until the folder of the typed path is listed
