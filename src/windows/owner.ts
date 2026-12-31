@@ -29,7 +29,6 @@ function lineOf(pid: number, parents: Parents): number[] {
   return [...line]
 }
 
-/** Tells whether one process runs in this window, going by its line. */
 function trace(
   pid: number,
   own: readonly number[],
