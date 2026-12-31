@@ -170,6 +170,18 @@ for (const vim of [false, true]) {
       }).toPass({ timeout: 10_000 })
     })
 
+    test('show in the menu of a row, each beside what it does', async ({
+      window,
+    }, testInfo) => {
+      await window.keyboard.press('Shift+F10')
+
+      const at = (name: string) => window.getByRole('menuitem', { name })
+      await expect(at('Go to the project')).toHaveText(/project\s*L$/)
+      await expect(at('Change icon')).toHaveText(/icon\s*I$/)
+      await expect(at('Take it off the list')).toHaveText(/list\s*D D$/)
+      await window.screenshot({ path: testInfo.outputPath('menu.png') })
+    })
+
     test('go back to the file by Esc and by Alt+J', async ({ window }) => {
       await window.keyboard.press('Escape')
       await expect(editor(window).locator(':focus')).toBeAttached()

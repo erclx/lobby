@@ -4,7 +4,7 @@ import type { Switcher } from '../windows/go'
 import { registerCommand } from './command'
 import type { KeyboardRow } from './keyboard-row'
 import type { TypedNumber } from './typed-number'
-import { clickOn, type ListView, type Row } from './view'
+import type { ListView, Row } from './view'
 
 /** What a key in the list passes, and nothing else does. */
 interface KeyArgs {
@@ -17,7 +17,7 @@ async function run(command: string, ...args: unknown[]): Promise<void> {
   await vscode.commands.executeCommand(command, ...args)
 }
 
-/** Registers the keys that move in the list, go on from it, and leave it. */
+/** Registers the keys that move in the list, type a number, and leave it. */
 export function registerKeys(
   view: ListView,
   switcher: Switcher,
@@ -37,18 +37,6 @@ export function registerKeys(
     await step('list.focusDown', place - 1)
   }
 
-  async function open(place?: number): Promise<void> {
-    if (place === undefined) return run('list.select')
-    const row = view.rows[place - 1]
-    if (!row) {
-      void vscode.window.showInformationMessage(`There is no row ${place}.`)
-      return
-    }
-    const { command, arguments: args = [] } = clickOn(row)
-    // Not waited for, as after a click, or the next key would wait for a window
-    void run(command, ...args)
-  }
-
   /** What each key does on a list with rows, given the number typed before it. */
   const onRows: Record<string, (count?: number) => Promise<void>> = {
     moveDown: (count = 1) => step('list.focusDown', count),
@@ -56,7 +44,6 @@ export function registerKeys(
     goToTheFirst: (count = 1) => moveTo(count),
     goToTheLast: (count) =>
       count === undefined ? run('list.focusLast') : moveTo(count),
-    openTheRow: open,
   }
 
   const others: Record<string, (args?: KeyArgs) => Promise<void>> = {

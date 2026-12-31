@@ -28,7 +28,13 @@ import {
 import { findProjects, searchFolder } from './search'
 import { ListError, NEWER_LIST, type Store } from './store'
 import type { TypedNumber } from './typed-number'
-import { type ListView, openFolder, type ProjectRow, type Row } from './view'
+import {
+  clickOn,
+  type ListView,
+  openFolder,
+  type ProjectRow,
+  type Row,
+} from './view'
 
 /** A second click this soon was meant for the row that just went. */
 const DOUBLE_CLICK_MS = 500
@@ -263,6 +269,29 @@ export function registerCommands(
     return choice?.folder
   }
 
+  /** Asks which project to go to, whether or not the list has the keyboard. */
+  async function search(isOnTheList: boolean): Promise<void> {
+    const folder = await chooseTarget()
+    // A box gives the keyboard back to where it was, which can be the list
+    if (folder) await goTo(folder, isOnTheList || switcher.isOnTheList)
+  }
+
+  /** Does what a click does, on the keyboard's row or the one in this place. */
+  async function clickRow(place?: number): Promise<void> {
+    if (place === undefined) {
+      await vscode.commands.executeCommand('list.select')
+      return
+    }
+    const row = view.rows[place - 1]
+    if (!row) {
+      void vscode.window.showInformationMessage(`There is no row ${place}.`)
+      return
+    }
+    const { command, arguments: args = [] } = clickOn(row)
+    // Not waited for, as after a click, or the next key would wait for a window
+    void vscode.commands.executeCommand(command, ...args)
+  }
+
   async function goTo(folder: string, isOnTheList: boolean): Promise<void> {
     if (await isGone(folder)) {
       sayGone(folder)
@@ -365,11 +394,10 @@ export function registerCommands(
       if (from) await findFolder(from)
     },
     async goToTheProject(row) {
-      const folder = row?.folder ?? (await chooseTarget())
-      const isFromRow = row !== undefined && 'kind' in row
-      // A box gives the keyboard back to where it was, which can be the list
-      if (folder) await goTo(folder, isFromRow || switcher.isOnTheList)
+      if (!row) return search(false)
+      await goTo(row.folder, 'kind' in row || switcher.isOnTheList)
     },
+    searchTheList: () => search(false),
     async changeTheIcon(row) {
       const folder = row?.folder ?? openFolder()
       if (folder) await changeIcon(folder)
@@ -407,24 +435,22 @@ export function registerCommands(
     }
   }
 
-  /** What a key in the list does instead, where that differs. */
-  const byKey: Record<string, () => Promise<void>> = {
+  /** What a key in the list does instead, given the number typed before it. */
+  const byKey: Record<string, (count?: number) => Promise<void>> = {
     takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
     findTheFolder: onItsRow(({ folder }) => findFolder(folder)),
     changeTheIcon: onItsRow(({ folder }) => changeIcon(folder)),
-    async goToTheProject() {
-      const folder = await chooseTarget()
-      if (folder) await goTo(folder, true)
-    },
+    goToTheProject: (count) => keyboard.inTurn(() => clickRow(count)),
+    searchTheList: () => search(true),
   }
 
   return Object.entries(commands).map(([name, run]) =>
     registerCommand(name, (target?: Target | FromList) =>
       explain(store, () => {
-        // None of these counts, so `3dd` takes off one project
-        number.drop()
+        // Used up by a key that has no use for it, so `3dd` takes off one
+        const count = number.take()
         if (!isFromList(target)) return run(target)
-        return byKey[name]?.() ?? run()
+        return byKey[name]?.(count) ?? run()
       }),
     ),
   )

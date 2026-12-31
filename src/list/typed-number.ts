@@ -4,8 +4,8 @@ export interface TypedNumber {
   type(digit: number): void
   /** The number for the key pressed now, which uses it up. */
   take(): number | undefined
-  /** Drops it, and says whether there was one. */
-  drop(): boolean
+  /** Drops it, for a key or a click that has no use for one. */
+  drop(): void
 }
 
 export function createTypedNumber(
@@ -14,11 +14,10 @@ export function createTypedNumber(
 ): TypedNumber {
   let text = ''
 
-  function drop(): boolean {
-    if (text === '') return false
+  function drop(): void {
+    if (text === '') return
     text = ''
     show(text)
-    return true
   }
 
   return {

@@ -176,8 +176,8 @@
         "category": "Lobby"
       },
       {
-        "command": "lobby.openTheRow",
-        "title": "Open the row",
+        "command": "lobby.searchTheList",
+        "title": "Search the list",
         "category": "Lobby"
       },
       {
@@ -656,7 +656,7 @@
         }
       },
       {
-        "command": "lobby.openTheRow",
+        "command": "lobby.goToTheProject",
         "key": "enter",
         "when": "focusedView == lobby.list && listFocus && !inputFocus",
         "args": {
@@ -664,7 +664,7 @@
         }
       },
       {
-        "command": "lobby.openTheRow",
+        "command": "lobby.goToTheProject",
         "key": "l",
         "when": "focusedView == lobby.list && listFocus && !inputFocus",
         "args": {
@@ -672,7 +672,7 @@
         }
       },
       {
-        "command": "lobby.goToTheProject",
+        "command": "lobby.searchTheList",
         "key": "/",
         "when": "focusedView == lobby.list && listFocus && !inputFocus",
         "args": {

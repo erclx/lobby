@@ -50,11 +50,11 @@ describe('a number typed before a key', () => {
     expect(shown).toEqual(['1', '12', ''])
   })
 
-  it('goes when it is dropped, and says whether there was one', () => {
+  it('goes when it is dropped, and shows nothing twice', () => {
     const { number, shown } = typed('4')
 
-    expect(number.drop()).toBe(true)
-    expect(number.drop()).toBe(false)
+    number.drop()
+    number.drop()
 
     expect(number.take()).toBeUndefined()
     expect(shown).toEqual(['4', ''])
