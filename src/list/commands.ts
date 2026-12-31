@@ -9,6 +9,7 @@ import type { Switcher } from '../windows/go'
 import type { LineUp } from '../windows/line-up'
 import type { PutBack } from '../windows/spot'
 import { chooseIcon } from './choose-icon'
+import { registerCommand } from './command'
 import { isGone, realFolder } from './folder'
 import type { KeyboardRow } from './keyboard-row'
 import {
@@ -26,6 +27,7 @@ import {
 } from './projects'
 import { findProjects, searchFolder } from './search'
 import { ListError, NEWER_LIST, type Store } from './store'
+import type { TypedNumber } from './typed-number'
 import { type ListView, openFolder, type ProjectRow, type Row } from './view'
 
 /** A second click this soon was meant for the row that just went. */
@@ -161,6 +163,7 @@ export function registerCommands(
   /** Missing where Lobby cannot move windows. */
   lineUp: LineUp | undefined,
   keyboard: KeyboardRow<Row>,
+  number: TypedNumber,
 ): vscode.Disposable[] {
   let lastTaken = -Infinity
 
@@ -260,6 +263,16 @@ export function registerCommands(
     return choice?.folder
   }
 
+  async function goTo(folder: string, isOnTheList: boolean): Promise<void> {
+    if (await isGone(folder)) {
+      sayGone(folder)
+      await view.refresh()
+      return
+    }
+    if (isOnTheList) await switcher.leaveTheList()
+    await switcher.go(folder)
+  }
+
   async function takeOff(folder: string): Promise<void> {
     const id = randomUUID()
     const { changed, says } = await save((list) =>
@@ -277,6 +290,7 @@ export function registerCommands(
   /** Takes off the row the keyboard is on, and leaves it on the next one. */
   async function takeOffByKey(): Promise<void> {
     const row = await keyboard.ask()
+    // Never the project in front instead, which the person did not point at
     if (row?.kind !== 'project') return
     const place = view.rows.findIndex(({ folder }) => folder === row.folder)
     await takeOff(row.folder)
@@ -296,6 +310,26 @@ export function registerCommands(
       { placeHolder: 'Pick the project whose folder moved' },
     )
     return choice?.folder
+  }
+
+  async function changeIcon(folder: string): Promise<void> {
+    const { list } = await store.read()
+    const project = findProject(list, folder, realFolder)
+    if (!project) {
+      void vscode.window.showInformationMessage(
+        `${projectName(folder)} is not on the list.`,
+      )
+      return
+    }
+    const choice = await chooseIcon(project)
+    if (!choice) return
+    const { changed, says } = await save((now) =>
+      setIcon(now, project.path, choice.icon, randomUUID()),
+    )
+    // The row shows it, unless the section is out of sight
+    if (!changed || !view.isVisible) {
+      void vscode.window.showInformationMessage(says)
+    }
   }
 
   const commands: Record<string, (row?: Target) => Promise<void>> = {
@@ -330,40 +364,14 @@ export function registerCommands(
     },
     async goToTheProject(row) {
       const folder = row?.folder ?? (await chooseTarget())
-      if (!folder) return
-      if (await isGone(folder)) {
-        sayGone(folder)
-        await view.refresh()
-        return
-      }
-      // A box gives the keyboard back to where it was, which can be the list
       const isFromRow = row !== undefined && 'kind' in row
-      if (isFromRow || switcher.isOnTheList) await switcher.leaveTheList()
-      await switcher.go(folder)
+      // A box gives the keyboard back to where it was, which can be the list
+      if (folder) await goTo(folder, isFromRow || switcher.isOnTheList)
     },
     async changeTheIcon(row) {
       const folder = row?.folder ?? openFolder()
-      if (!folder) {
-        void vscode.window.showInformationMessage('Open a project first.')
-        return
-      }
-      const { list } = await store.read()
-      const project = findProject(list, folder, realFolder)
-      if (!project) {
-        void vscode.window.showInformationMessage(
-          `${projectName(folder)} is not on the list.`,
-        )
-        return
-      }
-      const choice = await chooseIcon(project)
-      if (!choice) return
-      const { changed, says } = await save((now) =>
-        setIcon(now, project.path, choice.icon, randomUUID()),
-      )
-      // The row shows it, unless the section is out of sight
-      if (!changed || !view.isVisible) {
-        void vscode.window.showInformationMessage(says)
-      }
+      if (folder) await changeIcon(folder)
+      else void vscode.window.showInformationMessage('Open a project first.')
     },
     async lineUpWindows() {
       if (!lineUp) {
@@ -389,19 +397,33 @@ export function registerCommands(
     openTheListFile: () => openListFile(store),
   }
 
-  /** What a key in the list does instead, where it needs the keyboard's row. */
+  /** Runs a command as a click on the row the keyboard is on would. */
+  function onItsRow(run: (row: ProjectRow) => Promise<void>) {
+    return async () => {
+      const row = await keyboard.inTurn(keyboard.ask)
+      if (row?.kind === 'project') await run(row)
+    }
+  }
+
+  /** What a key in the list does instead, where that differs. */
   const byKey: Record<string, () => Promise<void>> = {
     takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
+    findTheFolder: onItsRow(({ folder }) => findFolder(folder)),
+    changeTheIcon: onItsRow(({ folder }) => changeIcon(folder)),
+    async goToTheProject() {
+      const folder = await chooseTarget()
+      if (folder) await goTo(folder, true)
+    },
   }
 
   return Object.entries(commands).map(([name, run]) =>
-    vscode.commands.registerCommand(
-      `lobby.${name}`,
-      (target?: Target | FromList) =>
-        explain(store, () => {
-          if (!isFromList(target)) return run(target)
-          return byKey[name]?.() ?? run()
-        }),
+    registerCommand(name, (target?: Target | FromList) =>
+      explain(store, () => {
+        // None of these counts, so `3dd` takes off one project
+        number.drop()
+        if (!isFromList(target)) return run(target)
+        return byKey[name]?.() ?? run()
+      }),
     ),
   )
 }

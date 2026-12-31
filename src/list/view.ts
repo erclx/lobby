@@ -59,6 +59,8 @@ export interface ListView extends vscode.Disposable {
   focus(): Promise<void>
   /** Puts the keyboard on the row in this place, or on the last one before it. */
   focusRow(place: number): Promise<void>
+  /** Shows the number being typed beside the title, or nothing once it is gone. */
+  showNumber(text: string): Promise<void>
 }
 
 /** The folder this window has open, the first one when it has several. */
@@ -124,6 +126,18 @@ function contextOf(state: ProjectState, isGone: boolean): string {
   return state === 'here' || state === 'open' ? 'projectOpen' : 'project'
 }
 
+/** What a click on a row runs. */
+export function clickOn(row: Row): vscode.Command {
+  if (row.kind === 'add') {
+    return { command: 'lobby.addThisProject', title: 'Add this project' }
+  }
+  return {
+    command: 'lobby.goToTheProject',
+    title: 'Go to the project',
+    arguments: [row],
+  }
+}
+
 function drawProject(
   row: ProjectRow,
   open: ProjectState,
@@ -151,23 +165,17 @@ function drawProject(
       ? new vscode.ThemeIcon('loading~spin')
       : iconPath(icon, isGone)
   item.contextValue = contextOf(open, isGone)
-  item.command = {
-    command: 'lobby.goToTheProject',
-    title: 'Go to the project',
-    arguments: [row],
-  }
+  item.command = clickOn(row)
   return item
 }
 
-function drawAdd({ folder }: AddRow): vscode.TreeItem {
+function drawAdd(row: AddRow): vscode.TreeItem {
+  const { folder } = row
   const item = new vscode.TreeItem('Add this project')
   item.description = projectName(folder)
   item.tooltip = `Add this project, ${shortFolder(folder, homedir())}`
   item.iconPath = new vscode.ThemeIcon('add')
-  item.command = {
-    command: 'lobby.addThisProject',
-    title: 'Add this project',
-  }
+  item.command = clickOn(row)
   return item
 }
 
@@ -288,6 +296,15 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       )
     },
     focusRow: (place) => moveTo(rows[place] ?? rows.at(-1)),
+    async showNumber(text) {
+      // Shown last, so a key pressed on seeing it already counts as typing one
+      await vscode.commands.executeCommand(
+        'setContext',
+        'lobby.typingNumber',
+        text !== '',
+      )
+      tree.description = text
+    },
     dispose() {
       watching.dispose()
       tree.dispose()

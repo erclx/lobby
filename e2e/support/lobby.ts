@@ -7,9 +7,14 @@ export function lobbySection(window: Page): Locator {
   return window.locator('.pane').filter({ has: sectionTitle(window) })
 }
 
-/** Its title, which folds it, and carries the total while it is folded. */
+/**
+ * Its title, which folds it, and carries the total while it is folded, or the
+ * number being typed.
+ */
 export function sectionTitle(window: Page): Locator {
-  return window.getByRole('button', { name: /^Lobby( \(\d+\))? Section$/ })
+  return window.getByRole('button', {
+    name: /^Lobby( \(\d+\)| - \d+)? Section$/,
+  })
 }
 
 /** Waits for a row's number, or `none`. VS Code draws it in CSS and in no text. */
@@ -79,6 +84,11 @@ export async function openAndLose(window: Page, name: string): Promise<void> {
 /** The names on the list from top to bottom, whatever else each row says. */
 export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')
+}
+
+/** The number being typed, which shows beside the section's title. */
+export function typedNumber(window: Page): Locator {
+  return sectionTitle(window).locator('.description')
 }
 
 /** The message at the bottom right holding this text. */
