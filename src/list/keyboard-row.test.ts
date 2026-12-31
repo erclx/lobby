@@ -120,6 +120,20 @@ describe('a key pressed before the last one is done', () => {
     expect(taken).toEqual(['alpha', 'bravo'])
   })
 
+  it('is waited for by a key that opens a box, which holds up nobody', async () => {
+    const keyboard = createKeyboardRow(fakeList('alpha'))
+    const did: string[] = []
+    const first = keyboard.inTurn(async () => {
+      await Promise.resolve()
+      did.push('first')
+    })
+
+    const box = keyboard.settled().then(() => did.push('box'))
+    await Promise.all([first, box])
+
+    expect(did).toEqual(['first', 'box'])
+  })
+
   it('still runs when the one before it failed', async () => {
     const keyboard = createKeyboardRow(fakeList('alpha'))
     const failed = keyboard.inTurn(async () => {

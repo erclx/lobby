@@ -16,6 +16,11 @@ export interface KeyboardRow<R extends Row> {
   ask(): Promise<R | undefined>
   /** Runs what a key does once the key before it is done. */
   inTurn<T>(work: () => Promise<T>): Promise<T>
+  /**
+   * Settles once the keys before this one are done. A key that opens a box waits
+   * for that alone, since the next key would wait for the box in turn.
+   */
+  settled(): Promise<void>
 }
 
 function difference<R extends Row>(
@@ -38,7 +43,7 @@ function changed<R extends Row>(before: readonly R[], after: readonly R[]) {
 export function createKeyboardRow<R extends Row>(
   list: Selectable<R>,
 ): KeyboardRow<R> {
-  let last: Promise<unknown> = Promise.resolve()
+  let last: Promise<void> = Promise.resolve()
 
   return {
     async ask() {
@@ -54,8 +59,13 @@ export function createKeyboardRow<R extends Row>(
 
     inTurn(work) {
       const turn = last.then(work)
-      last = turn.catch(() => {})
+      last = turn.then(
+        () => {},
+        () => {},
+      )
       return turn
     },
+
+    settled: () => last,
   }
 }

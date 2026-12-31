@@ -59,6 +59,7 @@ export function registerKeys(
     },
     async showTheKeys() {
       number.drop()
+      await keyboard.settled()
       await run('workbench.action.quickOpen', '>Lobby: ')
     },
   }

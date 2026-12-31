@@ -435,13 +435,21 @@ export function registerCommands(
     }
   }
 
+  /** Runs a command once the keys before it can no longer close its box. */
+  function afterTheRest(run: () => Promise<void>) {
+    return async () => {
+      await keyboard.settled()
+      await run()
+    }
+  }
+
   /** What a key in the list does instead, given the number typed before it. */
   const byKey: Record<string, (count?: number) => Promise<void>> = {
     takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
     findTheFolder: onItsRow(({ folder }) => findFolder(folder)),
     changeTheIcon: onItsRow(({ folder }) => changeIcon(folder)),
     goToTheProject: (count) => keyboard.inTurn(() => clickRow(count)),
-    searchTheList: () => search(true),
+    searchTheList: afterTheRest(() => search(true)),
   }
 
   return Object.entries(commands).map(([name, run]) =>
@@ -450,7 +458,7 @@ export function registerCommands(
         // Used up by a key that has no use for it, so `3dd` takes off one
         const count = number.take()
         if (!isFromList(target)) return run(target)
-        return byKey[name]?.(count) ?? run()
+        return (byKey[name] ?? afterTheRest(run))(count)
       }),
     ),
   )

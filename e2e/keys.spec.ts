@@ -326,6 +326,19 @@ test.describe('the menu of keys', () => {
     await expect(keyboardRow(window)).toContainText('bravo')
   })
 
+  test('the menu of keys stays open right after Alt+L', async ({ window }) => {
+    await goToRow(window)
+
+    await window.keyboard.press('Alt+L')
+    await press(window, '?')
+    await expect(entry(window, 'Lobby: Move down, J')).toBeVisible()
+    // Alt+L has long landed by the time a search is done
+    await window.keyboard.type('move up')
+
+    await expect(entry(window, 'Lobby: Change icon')).toHaveCount(0)
+    await expect(entry(window, 'Lobby: Move up, K')).toBeVisible()
+  })
+
   test('the menu of keys opens from the title', async ({ window }) => {
     await goToRow(window)
 
@@ -404,6 +417,12 @@ test.describe('typing', () => {
 test.describe('an empty list', () => {
   test('typing letters on its buttons does nothing', async ({ window }) => {
     await goToLobby(window)
+    const buttons = lobbySection(window).locator('.welcome-view')
+    // Pressed before VS Code draws the buttons, it leads to the list behind them
+    await expect(async () => {
+      await window.keyboard.press('Alt+L')
+      await expect(buttons.locator(':focus')).toBeAttached({ timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
 
     await press(window, 'ndd?i3')
     // The one key that works there, so what came before it is done
