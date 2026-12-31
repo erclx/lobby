@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { type FSWatcher, watch } from 'node:fs'
 import {
   access,
   link,
@@ -25,6 +24,7 @@ import {
   NEW_LIST,
   type ProjectList,
 } from './projects'
+import { watchFolder } from './watch'
 
 const LIST_FILE = 'list.json'
 const LOCK_FILE = 'list.lock'
@@ -303,6 +303,16 @@ export function createStore(
     }
   }
 
+  /** A save is always another file, and an editor can write into this one. */
+  async function look(): Promise<string> {
+    try {
+      const { ino, mtimeMs, size } = await stat(file)
+      return `${ino} ${mtimeMs} ${size}`
+    } catch {
+      return 'missing'
+    }
+  }
+
   return {
     file,
     read,
@@ -328,19 +338,11 @@ export function createStore(
         return { changed, says: answer.says }
       }),
 
-    watch(heard) {
-      let watcher: FSWatcher
-      try {
-        watcher = watch(folder, (_event, name) => {
-          if (name === null || name === LIST_FILE) heard()
-        })
-      } catch {
-        // Some folders send no events, and a window coming forward reads again
-        return () => {}
-      }
-      watcher.on('error', () => watcher.close())
-      return () => watcher.close()
-    },
+    watch: (heard) =>
+      watchFolder(
+        { folder, isOurs: (name) => name === LIST_FILE, look },
+        heard,
+      ),
   }
 }
 

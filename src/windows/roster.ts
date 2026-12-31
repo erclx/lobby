@@ -1,8 +1,9 @@
-import { type FSWatcher, mkdirSync, watch } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 
 import { realFolder } from '../list/folder'
+import { watchFolder } from '../list/watch'
 import { type Answers, askWindow, isSocketName, socketName } from './socket'
 
 /** The question every window answers with what it has open. */
@@ -150,23 +151,26 @@ export function createRoster(
     watch(heard) {
       tell = heard
       isWatching = true
-      let watcher: FSWatcher | undefined
       try {
         mkdirSync(folder, { recursive: true, mode: 0o700 })
-        watcher = watch(folder, (_event, name) => {
-          if (name === null || isSocketName(name)) void look()
-        })
-        watcher.on('error', () => watcher?.close())
       } catch {
-        // Some folders send no events, and a window coming forward looks again
+        // Nobody can listen there, so there is no window to miss
       }
+      const stop = watchFolder(
+        {
+          folder,
+          isOurs: isSocketName,
+          look: async () => (await socketsIn(folder)).toSorted().join(),
+        },
+        () => void look(),
+      )
       void look()
       return () => {
         tell = () => {}
         isWatching = false
         for (const timer of retries.values()) clearTimeout(timer)
         retries.clear()
-        watcher?.close()
+        stop()
       }
     },
   }
