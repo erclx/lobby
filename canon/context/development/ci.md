@@ -26,5 +26,5 @@ Holds `verify.yml`, the merge gate. A pull request targeting `main` starts it, a
 - A push is scoped only in a web project at the repository root, whose workflow here runs the full suite and the build. Everywhere else a push runs all of `bun run check`.
 - `bun run check` runs the same assert as CI and writes nothing, so a CI format failure is fixed by running `bun run format` locally and committing the diff
 - GitHub requires Checks, Window Tests, and the unit tests on macOS and on Windows by their exact names, so renaming one blocks every pull request
-- Window Tests only waits for the two machines that run the tests, and passes when both did. It always runs, since GitHub counts a skipped check as passed.
+- `scripts/slow-scope.sh` lets a pull request of release files alone skip the window tests. The Window Tests check still runs and fails on any other skip, since GitHub counts a skipped check as passed.
 - A new test has to pass on Windows, so build its paths with `path.join` or `path.resolve`

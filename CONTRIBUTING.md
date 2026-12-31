@@ -4,7 +4,7 @@ This page covers getting a working checkout, how to test a change, and the commi
 
 ## Setup
 
-You need [Bun](https://bun.sh), Node.js 22 or newer, and VS Code. The window tests also need `xvfb` on Linux.
+You need [Bun](https://bun.sh), Node.js 22 or newer, and VS Code. The checks also need `jq` on Linux and macOS, and the window tests need `xvfb` on Linux.
 
 ```bash
 git clone https://github.com/erclx/lobby.git

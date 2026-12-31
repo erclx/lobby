@@ -2,8 +2,8 @@
   "covers": ["governance", "tooling"],
   "domains": {
     "governance": {
-      "version": "5.178.0",
-      "syncedAt": "2026-12-29T01:53:44.617Z",
+      "version": "5.187.0",
+      "syncedAt": "2026-12-31T20:53:16.370Z",
       "files": {
         ".claude/rules/canon/canon/git.md": "sha256:0c8ade0a4cd94857af333aa596000d609dbf09541b870a2e3b80e0c6427d16cb",
         ".claude/rules/canon/canon/indexes.md": "sha256:1f63d582719cf2db0f55d404fa2277fa5c599770e95a2d75b0c96b94da1b6c8c",
@@ -13,10 +13,10 @@
         ".claude/rules/canon/canon/worktrees.md": "sha256:50b509e8b777e8c965549b207f31582301fb3bd9a40c2fc7f071421431c5c98e",
         ".claude/rules/canon/claude/background.md": "sha256:fe92e020806cadc06f75d6cccfa35d5bfe52ceeae668103ec5950341fb646c7a",
         ".claude/rules/canon/claude/output.md": "sha256:887b0c287e137225574cac2162f5356140e5ac82b061bb44fa4f891555f029ef",
-        ".claude/rules/canon/code/routing.md": "sha256:5ea6e4ab57cc1e150cd07cd150f7093fab0db977c9f97143d4935168acf9ba62",
+        ".claude/rules/canon/code/routing.md": "sha256:9b523dcef26e98f281ddb7f37c7424b7dc2ca281967c68ae34d0b61d253c1e7a",
         ".claude/rules/canon/code/testing.md": "sha256:5466815d81bc323d7e4ecb0fb5fcd005ee05084a71322662e7386e2983920e74",
         ".claude/rules/canon/lang/typescript.md": "sha256:171f36ef653f7c19f2020fa368e58e20470989041c57eaba9fb5aa6b78913ee4",
-        ".claude/rules/canon/lib/e2e-reliability.md": "sha256:bd6f049c79d0afd59d678ca663d146fc0641ade7c08f0f91cf0d7b133c440290",
+        ".claude/rules/canon/lib/e2e-reliability.md": "sha256:de90968a219ae1ffbad5173de6350f25a00dfacac9d81c65359f4312bf23f305",
         ".claude/rules/canon/lib/test-scope.md": "sha256:93d0bfb9d806fafbdab66ff6b020b734293521a0f28ad4446767c1da8e6bfcec",
         ".claude/rules/canon/lib/testing-ts.md": "sha256:625d1a4bd0169e960beff9c3932633ac2117af55433d8614b39709e8521b01c4",
         ".claude/rules/canon/tooling/dependencies.md": "sha256:eb4515306f2a8d2edd439493d13306052543827e96d5e9ea224a4477f0e3ba8e"
