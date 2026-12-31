@@ -70,8 +70,28 @@ jobs:
       - name: Unit Tests
         run: bun run test:run
 
+  # Release files alone cannot break a window, so they skip the slow tests
+  changes:
+    name: 🔍 Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      # Two commits deep holds GitHub's merge commit and the base it is read against
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Decide on the Window Tests
+        id: scope
+        run: bash scripts/slow-scope.sh "$GITHUB_EVENT_NAME"
+
   window-parts:
     name: 🎭 Window Tests, Part ${{ matrix.part }} of ${{ strategy.job-total }}
+    needs: changes
+    if: needs.changes.outputs.run != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -108,18 +128,19 @@ jobs:
           retention-days: 7
 
   # GitHub requires this name before a merge, whatever the number of parts.
-  # It always runs, since a skipped check counts as passed.
+  # It always runs, since a skipped check counts as passed, and it takes skipped
+  # parts only when the changes job said so.
   window:
     name: 🎭 Window Tests
-    needs: window-parts
+    needs: [changes, window-parts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check Every Part Passed
+      - name: Check Every Part Passed or Was Left Out
         env:
-          RESULT: ${{ needs.window-parts.result }}
-        run: test "$RESULT" = success
+          VERDICT: ${{ needs.changes.result }}/${{ needs.changes.outputs.run }}/${{ needs.window-parts.result }}
+        run: '[[ "$VERDICT" =~ ^success/(true/success|false/skipped)$ ]]'
 
   # Slower than the Linux run, so a pull request does not wait for it
   systems:
