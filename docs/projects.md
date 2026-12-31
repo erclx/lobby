@@ -67,6 +67,6 @@ Lobby does not copy your image, so keep it where it is. When it is missing, the 
 
 ## Remove a project
 
-Press the trash can on its row, or right-click the row and pick **Take it off the list**. Its folder and files stay as they are.
+Press the trash can on its row, right-click the row and pick **Take it off the list**, or press `dd` on it. Its folder and files stay as they are.
 
 The message that follows has an **Undo** button, which puts the project back in its place. Later on, run **Lobby: Undo** from the Command Palette. It takes back the last change to the list, up to 20 changes, from whichever window made it.

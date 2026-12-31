@@ -19,7 +19,17 @@ Look in this order, since the first answers for the exact version Lobby builds a
 
 The guides also cover how a part should look and behave, from the [UX overview](https://code.visualstudio.com/api/ux-guidelines/overview.md) on.
 
-What the docs leave open gets tried in a real window, and what that shows goes under Gotchas below.
+What the docs leave open gets tried in a real window, and what that shows goes under Gotchas below, or in `canon/context/keys.md` for a shortcut.
+
+### VS Code's own names
+
+The code and every message use these.
+
+- **View:** one section in a side bar, such as Lobby, Outline, or Timeline
+- **Explorer:** the side bar page holding the files, and Lobby
+- **Label, description, badge:** a row's name, its dimmed text, and its number
+- **Inline actions:** the icons on the row under the pointer
+- **Notification:** the message at the bottom right
 
 ## Layout
 
@@ -36,26 +46,6 @@ Holds the `lobby` command. `main.ts` reads the arguments and prints, and `run.ts
 Holds the logo. `icon.png` is the picture the stores show, and they refuse an SVG there.
 
 ## Gotchas
-
-VS Code's own names, which the code and every message use:
-
-- **View:** one section in a side bar, such as Lobby, Outline, or Timeline
-- **Explorer:** the side bar page holding the files, and Lobby
-- **Label, description, badge:** a row's name, its dimmed text, and its number
-- **Inline actions:** the icons on the row under the pointer
-- **Notification:** the message at the bottom right
-
-### Rows and keys
-
-These hold in VS Code 1.151.1, each seen in a real window or read in its source.
-
-- VS Code tells an extension which row is selected, never which one the keyboard is on. After a click and one `j`, a key that reads the selection acts on the wrong project.
-- An extension's key weighs 400 plus its place in that extension's own list, and the highest wins. The Vim extension's last list key is its 63rd, so an earlier `j` in Lobby loses to it.
-- A shortcut with no `when` works everywhere, so a plain letter would fire while typing in a file.
-
-### Sections and windows
-
-VS Code decides these, whatever the extension asks for.
 
 - In a folder nobody has trusted, VS Code turns an extension off unless its `package.json` says it works there. Lobby says so.
 - A new section always starts folded, at the bottom of the Explorer.
