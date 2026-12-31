@@ -203,6 +203,7 @@ test.describe('the row the keyboard is on', () => {
     await goToRow(window)
     // The project that is open, so a click goes nowhere
     await projectRow(window, 'alpha').click()
+    await expect(lobbySection(window).locator(':focus')).toHaveCount(0)
     await goToRow(window)
     await window.keyboard.press('ArrowDown')
     await expect(keyboardRow(window)).toContainText('bravo')
@@ -226,6 +227,18 @@ test.describe('the row the keyboard is on', () => {
 
     await expect(projectNames(window)).toHaveText(['alpha'])
     await expect(keyboardRow(window)).toContainText('alpha')
+  })
+
+  test('dd right after Alt+L takes off the row it leads to', async ({
+    window,
+  }) => {
+    await goToRow(window)
+    await pressTo(window, 'G', 'charlie')
+
+    await window.keyboard.press('Alt+L')
+    await press(window, 'jdd')
+
+    await expect(projectNames(window)).toHaveText(['alpha', 'charlie'])
   })
 
   test('dd on the open project leaves the keyboard on the next one', async ({

@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import * as vscode from 'vscode'
 
 import type { Machine } from './claude/sessions'
+import { registerCommand } from './list/command'
 import { registerCommands } from './list/commands'
 import { showFirstRun } from './list/first-run'
 import { createKeyboardRow } from './list/keyboard-row'
@@ -105,19 +106,14 @@ export async function activate(
     createCloser(switcher, roster, machine),
     ...registerCommands(store, view, switcher, lineUp, keyboard, number),
     ...registerKeys(view, switcher, keyboard, number),
-    vscode.commands.registerCommand(
-      'lobby.focusTheList',
-      (args?: FocusArgs) => {
-        number.drop()
-        // Pressed again on the list, it still knows the first place
-        if (args?.from !== 'list' || !switcher.isOnTheList) {
-          switcher.enterTheList(
-            args?.from === 'terminal' ? 'terminal' : 'editor',
-          )
-        }
-        return view.focus()
-      },
-    ),
+    registerCommand('focusTheList', async (args?: FocusArgs) => {
+      number.drop()
+      // Pressed again on the list, it still knows the first place
+      if (args?.from !== 'list' || !switcher.isOnTheList) {
+        switcher.enterTheList(args?.from === 'terminal' ? 'terminal' : 'editor')
+      }
+      await keyboard.inTurn(view.focus)
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => view.refresh()),
     // A second way to notice a change, for a folder that sends no events
     vscode.window.onDidChangeWindowState(({ focused }) => {
