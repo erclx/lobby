@@ -11,6 +11,8 @@ interface KeyArgs {
   from?: string
   /** The digit pressed, on the ten keys that type a number. */
   digit?: number
+  /** What VS Code does on this key, on the ones that only drop the number. */
+  then?: string
 }
 
 async function run(command: string, ...args: unknown[]): Promise<void> {
@@ -50,8 +52,10 @@ export function registerKeys(
     async typeNumber(args) {
       if (args?.digit !== undefined) number.type(args.digit)
     },
-    async forgetTheNumber() {
+    async forgetTheNumber(args) {
       number.drop()
+      const { then } = args ?? {}
+      if (then) await keyboard.inTurn(() => run(then))
     },
     async leaveTheList() {
       number.drop()

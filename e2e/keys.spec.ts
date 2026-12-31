@@ -1,15 +1,14 @@
-import { writeFile } from 'node:fs/promises'
-import path from 'node:path'
-
 import type { Page } from '@playwright/test'
 
 import {
+  bindKey,
   goToLobby,
   goToRow,
   inputBox,
   keyboardRow,
   lobbySection,
   message,
+  paletteEntry,
   projectNames,
   projectRow,
   typedNumber,
@@ -39,11 +38,6 @@ function editor(window: Page) {
   return window.locator('.part.editor .monaco-editor')
 }
 
-/** One line of the Command Palette. */
-function entry(window: Page, name: string) {
-  return inputBox(window).getByRole('option', { name })
-}
-
 for (const vim of [false, true]) {
   test.describe(`keys ${vim ? 'beside' : 'without'} the Vim extension`, () => {
     test.use({ situation: 'projects', file: 'notes.md', vim })
@@ -71,6 +65,28 @@ for (const vim of [false, true]) {
         await pressTo(window, '2gg', 'bravo')
         await pressTo(window, '10k', 'alpha')
         await pressTo(window, '0j', 'bravo')
+      })
+
+      test('move by a number with the arrow keys, and drop it on others', async ({
+        window,
+      }) => {
+        await press(window, '2')
+        await expect(typedNumber(window)).toHaveText('2')
+        await window.keyboard.press('ArrowDown')
+        await expect(keyboardRow(window)).toContainText('charlie')
+        await expect(typedNumber(window)).toHaveText('')
+
+        await press(window, '2')
+        await expect(typedNumber(window)).toHaveText('2')
+        await window.keyboard.press('End')
+        await expect(keyboardRow(window)).toContainText('echo')
+        await expect(typedNumber(window)).toHaveText('')
+
+        await press(window, '2')
+        await expect(typedNumber(window)).toHaveText('2')
+        await window.keyboard.press('Home')
+        await expect(keyboardRow(window)).toContainText('alpha')
+        await expect(typedNumber(window)).toHaveText('')
       })
     })
 
@@ -241,6 +257,18 @@ test.describe('the row the keyboard is on', () => {
     await expect(projectNames(window)).toHaveText(['alpha', 'charlie'])
   })
 
+  test('u right after dd brings back that project, and not the next', async ({
+    window,
+  }) => {
+    await goToRow(window)
+    await pressTo(window, 'j', 'bravo')
+
+    await press(window, 'ddudd')
+
+    await expect(message(window, 'charlie is off the list')).toBeVisible()
+    await expect(projectNames(window)).toHaveText(['alpha', 'bravo'])
+  })
+
   test('dd on the open project leaves the keyboard on the next one', async ({
     window,
   }) => {
@@ -261,24 +289,13 @@ test.describe('the row the keyboard is on', () => {
       window,
       home,
     }) => {
-      await writeFile(
-        path.join(home, 'user/User/keybindings.json'),
-        JSON.stringify([
-          {
-            key: 'ctrl+f9',
-            command: 'lobby.takeItOffTheList',
-            args: { from: 'list' },
-          },
-        ]),
-      )
       await goToRow(window)
-      await expect(async () => {
-        await press(window, '?')
-        await expect(
-          entry(window, 'Lobby: Take it off the list, Control+F9'),
-        ).toBeVisible({ timeout: 1_000 })
-      }).toPass({ timeout: 15_000 })
-      await window.keyboard.press('Escape')
+      await bindKey(
+        window,
+        home,
+        'lobby.takeItOffTheList',
+        'Take it off the list',
+      )
 
       await window.getByRole('treeitem', { name: 'notes.md' }).click()
       await window.keyboard.press('Control+F9')
@@ -316,11 +333,11 @@ test.describe('the menu of keys', () => {
     await goToRow(window)
     await press(window, '?')
 
-    await expect(entry(window, 'Lobby: Move down, J')).toBeVisible()
-    await expect(entry(window, 'Lobby: Change icon, I')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Change icon, I')).toBeVisible()
     await window.screenshot({ path: testInfo.outputPath('keys.png') })
     await window.keyboard.type('move down')
-    await expect(entry(window, 'Lobby: Change icon')).toHaveCount(0)
+    await expect(paletteEntry(window, 'Lobby: Change icon')).toHaveCount(0)
     await window.keyboard.press('Enter')
 
     await expect(keyboardRow(window)).toContainText('bravo')
@@ -331,12 +348,12 @@ test.describe('the menu of keys', () => {
 
     await window.keyboard.press('Alt+L')
     await press(window, '?')
-    await expect(entry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
     // Alt+L has long landed by the time a search is done
     await window.keyboard.type('move up')
 
-    await expect(entry(window, 'Lobby: Change icon')).toHaveCount(0)
-    await expect(entry(window, 'Lobby: Move up, K')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Change icon')).toHaveCount(0)
+    await expect(paletteEntry(window, 'Lobby: Move up, K')).toBeVisible()
   })
 
   test('the menu of keys opens from the title', async ({ window }) => {
@@ -346,7 +363,7 @@ test.describe('the menu of keys', () => {
       .getByRole('button', { name: 'Show every key' })
       .click()
 
-    await expect(entry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
   })
 
   test('the menu of keys shows a changed key, which still means its row', async ({
@@ -373,9 +390,11 @@ test.describe('the menu of keys', () => {
 
     await goToRow(window)
     await press(window, '?')
-    await expect(entry(window, 'Lobby: Move down, J')).toBeVisible()
+    await expect(paletteEntry(window, 'Lobby: Move down, J')).toBeVisible()
     await window.keyboard.type('take it off')
-    await expect(entry(window, 'Lobby: Take it off the list, X')).toBeVisible()
+    await expect(
+      paletteEntry(window, 'Lobby: Take it off the list, X'),
+    ).toBeVisible()
     await window.keyboard.press('Escape')
     await pressTo(window, 'j', 'bravo')
     await press(window, 'x')

@@ -535,6 +535,58 @@
       },
       {
         "command": "lobby.moveDown",
+        "key": "down",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveUp",
+        "key": "up",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "home",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusFirst"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "end",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusLast"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "pagedown",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusPageDown"
+        }
+      },
+      {
+        "command": "lobby.forgetTheNumber",
+        "key": "pageup",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus && lobby.typingNumber",
+        "args": {
+          "from": "list",
+          "then": "list.focusPageUp"
+        }
+      },
+      {
+        "command": "lobby.moveDown",
         "key": "j",
         "when": "focusedView == lobby.list && listFocus && !inputFocus",
         "args": {

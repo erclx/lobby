@@ -39,7 +39,7 @@ These work while the keyboard is on the list, and never while you type in a file
 | `Esc`        | Back to your file or terminal          |
 | `Alt+J`      | Back too, from anywhere in the section |
 
-Type a number first to go further. `5j` goes down five rows, and `3G` goes to the third. The number shows beside the section's title until a key uses it, and `Esc` or a click drops it.
+Type a number first to go further. `5j` goes down five rows, as `5` and the down arrow do, and `3G` goes to the third. The number shows beside the section's title until a key uses it, and `Esc`, `Home`, `End`, the page keys, or a click drops it.
 
 `/` opens a box where you type a project's name and go to it. To filter the list itself, press `F3`, which is VS Code's own key for that.
 
@@ -84,6 +84,8 @@ A key changed this way works in the list alone, as the old one did. When you wri
 ```
 
 Without the `when`, a plain letter would fire while you type in a file. Without the `args`, the command would take off the project you are in, not the row the keyboard is on.
+
+**Close window** has no key, since a closed window cannot be undone. Give `lobby.closeTheWindow` one the same way.
 
 ### On a keyboard that is not English
 
