@@ -1,8 +1,8 @@
 {
   "name": "lobby",
   "displayName": "Lobby",
-  "description": "Switch between your VS Code projects, and see where Claude Code is waiting.",
-  "version": "0.0.2",
+  "description": "Switch between VS Code projects, and see where Claude Code is waiting.",
+  "version": "0.0.3",
   "publisher": "erclx",
   "license": "MIT",
   "type": "module",

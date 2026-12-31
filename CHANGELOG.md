@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.3
+
+A made-up release.
+
 ## [0.0.2](https://github.com/erclx/lobby/compare/v0.0.1...v0.0.2) (2026-12-29)
 
 
