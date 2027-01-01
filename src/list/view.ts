@@ -6,6 +6,7 @@ import { type Counts, isSame, totalOf } from '../waiting/counts'
 import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
 import { isGone, realFolder } from './folder'
 import { drawIcon, type DrawnIcon } from './icon'
+import { showLatest } from './latest'
 import {
   isListed,
   type ProjectList,
@@ -39,6 +40,13 @@ interface AddRow {
 
 export type Row = ProjectRow | AddRow
 
+/** What one look at the list found. */
+interface Reading {
+  rows: Row[]
+  state: 'ready' | 'unreadable'
+  message?: string
+}
+
 export interface ListView extends vscode.Disposable {
   readonly isVisible: boolean
   /** The projects as they show now, for a command that offers a choice. */
@@ -49,7 +57,10 @@ export interface ListView extends vscode.Disposable {
   readonly selected: readonly Row[]
   /** Grows with every step of drawing the rows, when `selected` can miss some. */
   readonly draws: number
-  /** Reads the list again, checks each folder, and draws it. */
+  /**
+   * Reads the list again, checks each folder, and draws it. `rows` is at least
+   * as new as this call once it settles.
+   */
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
   redraw(): void
@@ -183,7 +194,6 @@ function drawAdd(row: AddRow): vscode.TreeItem {
 
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
-  let reads = 0
   let draws = 0
   let counts: Counts = new Map()
   /** Why there are no numbers, when there are none. */
@@ -221,11 +231,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   }
   const watching = tree.onDidChangeVisibility(drawAround)
 
-  async function read(): Promise<{
-    rows: Row[]
-    state: 'ready' | 'unreadable'
-    message?: string
-  }> {
+  async function read(): Promise<Reading> {
     try {
       const { list, isNewer } = await store.read()
       return {
@@ -241,13 +247,13 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     }
   }
 
-  async function refresh(): Promise<void> {
-    reads += 1
-    const mine = reads
+  async function readOnceReady(): Promise<Reading> {
     // Drawn before the windows answered, every open project would say closed
     const [next] = await Promise.all([read(), switcher.ready])
-    // A later read can finish first, and an older one must not cover it
-    if (mine !== reads) return
+    return next
+  }
+
+  async function show(next: Reading): Promise<void> {
     rows = next.rows
     aboutList = next.message
     drawAround()
@@ -259,6 +265,8 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     changed.fire()
     refreshed.fire()
   }
+
+  const refresh = showLatest(readOnceReady, show)
 
   /** Puts the keyboard on a row, or on the section when it has none. */
   async function moveTo(row: Row | undefined): Promise<void> {
