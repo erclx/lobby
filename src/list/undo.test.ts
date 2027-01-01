@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   arrange,
   foldGroup,
+  groupsOf,
   makeGroup,
   moveGroup,
   moveProject,
@@ -414,6 +415,14 @@ describe('undoing an order or a group', () => {
       'echo',
       'delta',
     ])
+  })
+
+  it('keeps an entry among the groups that nobody can read', () => {
+    const broken = { title: 'Broken' }
+    const before = { ...LIST, groups: [broken, ...groupsOf(LIST)] }
+    const gone = ungroup(before, 'w', 'one').list
+
+    expect(undoChange(gone, asIs).list.groups).toEqual(before.groups)
   })
 
   it('takes only what is in no group back into a removed one', () => {

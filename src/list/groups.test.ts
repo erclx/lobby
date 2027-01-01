@@ -419,6 +419,48 @@ describe('removing a group', () => {
   })
 })
 
+describe('an entry among the groups that nobody can read', () => {
+  const BROKEN = { id: 'b', title: 'Broken' }
+  const group = (name: string) => ({
+    id: name.slice(0, 1).toLowerCase(),
+    name,
+    isFolded: false,
+  })
+  const [WORK_GROUP, PLAY_GROUP] = [group('Work'), group('Play')]
+  const list: ProjectList = {
+    ...NEW_LIST,
+    projects: [{ path: at('alpha') }, { path: at('bravo'), group: 'b' }],
+    groups: [WORK_GROUP, BROKEN, PLAY_GROUP],
+  }
+
+  it.each([
+    [
+      'a fold',
+      foldGroup(list, 'w', true),
+      [{ ...WORK_GROUP, isFolded: true }, BROKEN, PLAY_GROUP],
+    ],
+    [
+      'a rename',
+      renameGroup(list, 'p', 'Fun', 'one').list,
+      [WORK_GROUP, BROKEN, { ...PLAY_GROUP, name: 'Fun' }],
+    ],
+    [
+      'a move',
+      moveGroup(list, 'w', { by: 1 }, 'one').list,
+      [PLAY_GROUP, BROKEN, WORK_GROUP],
+    ],
+    ['a removal', ungroup(list, 'w', 'one').list, [PLAY_GROUP, BROKEN]],
+    [
+      'a new group',
+      makeGroup(list, 'Hobby', 'h').list,
+      [WORK_GROUP, BROKEN, PLAY_GROUP, group('Hobby')],
+    ],
+  ])('stays in the list after %s', (_name, changed, groups) => {
+    expect(changed.groups).toEqual(groups)
+    expect(changed.projects).toContainEqual({ path: at('bravo'), group: 'b' })
+  })
+})
+
 describe('folding a group', () => {
   it('is kept in the list, and never in undo', () => {
     const list = foldGroup(LIST, WORK, true)

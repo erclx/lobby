@@ -6,6 +6,7 @@ import {
   refuseName,
   setName,
   withGroup,
+  withGroups,
 } from './groups'
 import {
   type Answer,
@@ -139,7 +140,7 @@ function putGroupBack(
   const others = groupsOf(list).filter(({ id }) => id !== group.id)
   const neighbor = above.findLast((id) => others.some((o) => o.id === id))
   const index = others.findIndex(({ id }) => id === neighbor) + 1
-  return { ...list, groups: others.toSpliced(index, 0, group) }
+  return withGroups(list, others.toSpliced(index, 0, group))
 }
 
 type GroupChange = Extract<

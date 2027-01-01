@@ -36,17 +36,41 @@ type Line = { readonly project: Project } | { readonly group: Group }
 
 const GONE = 'That group is no longer on the list.'
 
-/** The groups anybody can read, each once and in order. */
-export function groupsOf({ groups }: ProjectList): Group[] {
-  const found = new Map<string, Group>()
-  for (const group of Array.isArray(groups) ? groups : []) {
-    if (!isRecord(group)) continue
-    const { id, name, isFolded } = group
-    if (typeof id !== 'string' || typeof name !== 'string') continue
-    if (found.has(id)) continue
-    found.set(id, { ...group, id, name, isFolded: isFolded === true })
-  }
-  return [...found.values()]
+/** Every entry the file holds, with the group it is when it can be read as one. */
+function entriesOf({
+  groups,
+}: ProjectList): { entry: unknown; group?: Group }[] {
+  const entries: readonly unknown[] = Array.isArray(groups) ? groups : []
+  const known = new Set<string>()
+  return entries.map((entry) => {
+    if (!isRecord(entry)) return { entry }
+    const { id, name, isFolded } = entry
+    if (typeof id !== 'string' || typeof name !== 'string') return { entry }
+    // Two rows cannot share an id, so the second is as good as unreadable
+    if (known.has(id)) return { entry }
+    known.add(id)
+    return {
+      entry,
+      group: { ...entry, id, name, isFolded: isFolded === true },
+    }
+  })
+}
+
+/** The groups that can be read, each once and in order. */
+export function groupsOf(list: ProjectList): Group[] {
+  return entriesOf(list).flatMap(({ group }) => group ?? [])
+}
+
+/** The list with other groups. What cannot be read keeps its place in the file. */
+export function withGroups(
+  list: ProjectList,
+  next: readonly Group[],
+): ProjectList {
+  const left = [...next]
+  const groups = entriesOf(list).flatMap(({ entry, group }) =>
+    group ? left.splice(0, 1) : [entry],
+  )
+  return { ...list, groups: [...groups, ...left] }
 }
 
 export function findGroup(list: ProjectList, id: unknown): Group | undefined {
@@ -186,8 +210,7 @@ export function makeGroup(
   return {
     list: remember(
       {
-        ...list,
-        groups: [...groupsOf(list), { id, name, isFolded: false }],
+        ...withGroups(list, [...groupsOf(list), { id, name, isFolded: false }]),
         projects: list.projects.map((other) =>
           other === project ? withGroup(other, id) : other,
         ),
@@ -216,12 +239,12 @@ export function setName(
   group: string,
   name: string,
 ): ProjectList {
-  return {
-    ...list,
-    groups: groupsOf(list).map((other) =>
+  return withGroups(
+    list,
+    groupsOf(list).map((other) =>
       other.id === group ? { ...other, name } : other,
     ),
-  }
+  )
 }
 
 export function renameGroup(
@@ -278,7 +301,7 @@ export function moveGroup(
   }
   return {
     list: remember(
-      { ...list, groups: groups.toSpliced(at, 1).toSpliced(to, 0, moved) },
+      withGroups(list, groups.toSpliced(at, 1).toSpliced(to, 0, moved)),
       {
         id,
         did: 'move-group',
@@ -296,8 +319,10 @@ export function dissolve(list: ProjectList, id: string): ProjectList {
   const own = groups.find(({ group }) => group.id === id)
   const others = groups.filter((other) => other !== own)
   return {
-    ...list,
-    groups: others.map(({ group }) => group),
+    ...withGroups(
+      list,
+      others.map(({ group }) => group),
+    ),
     projects: [
       ...loose,
       ...(own?.projects ?? []).map((project) => withGroup(project)),
@@ -331,10 +356,10 @@ export function foldGroup(
 ): ProjectList {
   const group = findGroup(list, id)
   if (!group || group.isFolded === isFolded) return list
-  return {
-    ...list,
-    groups: groupsOf(list).map((other) =>
+  return withGroups(
+    list,
+    groupsOf(list).map((other) =>
       other.id === id ? { ...other, isFolded } : other,
     ),
-  }
+  )
 }
