@@ -152,6 +152,28 @@ test('a click goes back to a window with a workspace file', async ({
   expect(desktop.app.windows()).toHaveLength(2)
 })
 
+test('a folder added to this window turns its row to here', async ({
+  window,
+  desktop,
+  home,
+}) => {
+  await goToRow(window)
+  const file = path.join(home, 'both.code-workspace')
+  const folders = [{ path: 'repos/bravo' }]
+  await writeFile(file, JSON.stringify({ folders }))
+  const both = await desktop.openWindow(file)
+  await goToRow(both)
+  await expect(projectRow(both, 'bravo')).toContainText('here')
+  await expect(projectRow(both, 'charlie')).toContainText('closed')
+
+  await writeFile(
+    file,
+    JSON.stringify({ folders: [...folders, { path: 'repos/charlie' }] }),
+  )
+
+  await expect(projectRow(both, 'charlie')).toContainText('here')
+})
+
 test('a click asks once more before it opens a project that reads closed', async ({
   window,
   desktop,

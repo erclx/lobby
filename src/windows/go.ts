@@ -134,6 +134,7 @@ export function createSwitcher(roster: Roster): Switcher {
     { dispose: roster.watch(dropArrived) },
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       here = thisWindow().folders.map(realFolder)
+      changed.fire()
     }),
     // Somebody who went on to a file wants to come back to it
     vscode.window.onDidChangeTextEditorSelection(({ kind }) => {

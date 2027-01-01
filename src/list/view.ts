@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { isDeepStrictEqual } from 'node:util'
 
 import * as vscode from 'vscode'
 
@@ -58,8 +59,8 @@ export interface ListView extends vscode.Disposable {
   /** Grows with every step of drawing the rows, when `selected` can miss some. */
   readonly draws: number
   /**
-   * Reads the list again, checks each folder, and draws it. `rows` is at least
-   * as new as this call once it settles.
+   * Reads the list again, checks each folder, and draws the rows unless they
+   * are the same. `rows` is at least as new as this call once it settles.
    */
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
@@ -254,7 +255,8 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   }
 
   async function show(next: Reading): Promise<void> {
-    rows = next.rows
+    const isNew = !isDeepStrictEqual(rows, next.rows)
+    if (isNew) rows = next.rows
     aboutList = next.message
     drawAround()
     await vscode.commands.executeCommand(
@@ -262,7 +264,8 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       'lobby.listState',
       next.state,
     )
-    changed.fire()
+    // Drawing a row takes away the hover text it shows or is about to show
+    if (isNew) changed.fire()
     refreshed.fire()
   }
 
