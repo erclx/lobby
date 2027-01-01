@@ -113,6 +113,12 @@ test('a folded group says who waits and who opens, and an open one does not', as
 
   await expect(work).toContainText('2 projects, opening')
   await expectNumber(window, 'Work', '1')
+  // The click left the pointer there, and hover text needs it to arrive
+  await projectRow(window, 'Later').hover()
+  await work.hover()
+  await expect(window.locator('.workbench-hover')).toContainText(
+    'Work, 2 projects, opening, 1 waiting',
+  )
   await window.screenshot({ path: testInfo.outputPath('folded.png') })
 })
 

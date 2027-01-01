@@ -34,6 +34,6 @@ Turns sessions into numbers and shows them. The counting and the timing know not
 
 - Claude Code reports a session you run as `idle` when it asks in plain text, so that question is in no number
 - A row's number hangs on its `resourceUri`, which has the scheme `lobby` so Git adds no colors of its own. The settings under `explorer.decorations` turn it off with the Explorer's.
-- Only a row with a number gets that address. VS Code draws such a row again after it asked for its number, or when any extension starts to offer badges, and its hover text is lost.
+- Only a project with a number gets that address. VS Code draws such a row again after it asked for its number, or when any extension starts to offer badges, and its hover text is lost.
 - Words above the rows take the place of the welcome in an empty list, so Lobby says nothing about numbers there
 - A made-up `claude` answers in every situation, first on `PATH`. Bash sets that `PATH` again, since VS Code asks a login shell for it.
