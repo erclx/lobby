@@ -270,6 +270,7 @@ function drawGroup(
   const { Collapsed, Expanded } = vscode.TreeItemCollapsibleState
   const item = new vscode.TreeItem(row.name, isFolded ? Collapsed : Expanded)
   item.id = id
+  // On some groups alone, an icon theme with folders puts rows out of line
   item.resourceUri = groupAddress(row.group)
   item.description = about.join(', ')
   item.tooltip = [

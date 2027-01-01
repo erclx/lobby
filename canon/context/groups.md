@@ -28,6 +28,6 @@ A project dropped on a group's name joins it at the top, and one dropped on a pr
 
 - VS Code never folds a row it has drawn, whatever it is told later. So `folds.ts` gives a group's row a new id when another window folded it, and keeps the id for a fold of this window.
 - A new id takes the keyboard off that group in a window nobody was looking at, and the next key starts at the top
-- A group's number needs a `resourceUri`, and VS Code then draws the folder icon of a file icon theme that has one. The default theme has none, so a group shows its arrow alone there.
+- Every group has the `resourceUri` its number needs, and an icon theme with folders draws one there, which the default has not. With an address on some groups alone, the rows stand out of line.
 - While you drag, VS Code unfolds a group you stay on for half a second, which saves it as open
 - In a section too short for its rows, the list scrolls under a dragged row, so a window test makes room first with `goToLongList`
