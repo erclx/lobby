@@ -134,6 +134,48 @@
         "category": "Lobby"
       },
       {
+        "command": "lobby.moveItUp",
+        "title": "Put it higher on the list",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.moveItDown",
+        "title": "Put it lower on the list",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.moveToGroup",
+        "title": "Move to a group",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.newGroup",
+        "title": "New group",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.renameTheGroup",
+        "title": "Rename the group",
+        "category": "Lobby",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "lobby.ungroup",
+        "title": "Ungroup and keep the projects",
+        "category": "Lobby",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "lobby.foldTheGroup",
+        "title": "Fold the group",
+        "category": "Lobby"
+      },
+      {
+        "command": "lobby.foldOrUnfold",
+        "title": "Fold or unfold the group",
+        "category": "Lobby"
+      },
+      {
         "command": "lobby.lineUpWindows",
         "title": "Line up windows",
         "category": "Lobby",
@@ -248,7 +290,22 @@
         {
           "command": "lobby.changeTheIcon",
           "when": "view == lobby.list && viewItem =~ /^project/",
-          "group": "5_change"
+          "group": "5_change@1"
+        },
+        {
+          "command": "lobby.moveItUp",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "5_change@2"
+        },
+        {
+          "command": "lobby.moveItDown",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "5_change@3"
+        },
+        {
+          "command": "lobby.moveToGroup",
+          "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "5_change@4"
         },
         {
           "command": "lobby.closeTheWindow",
@@ -258,6 +315,36 @@
         {
           "command": "lobby.takeItOffTheList",
           "when": "view == lobby.list && viewItem =~ /^project/",
+          "group": "9_remove"
+        },
+        {
+          "command": "lobby.renameTheGroup",
+          "when": "view == lobby.list && viewItem == group",
+          "group": "inline@1"
+        },
+        {
+          "command": "lobby.ungroup",
+          "when": "view == lobby.list && viewItem == group",
+          "group": "inline@2"
+        },
+        {
+          "command": "lobby.renameTheGroup",
+          "when": "view == lobby.list && viewItem == group",
+          "group": "5_change@1"
+        },
+        {
+          "command": "lobby.moveItUp",
+          "when": "view == lobby.list && viewItem == group",
+          "group": "5_change@2"
+        },
+        {
+          "command": "lobby.moveItDown",
+          "when": "view == lobby.list && viewItem == group",
+          "group": "5_change@3"
+        },
+        {
+          "command": "lobby.ungroup",
+          "when": "view == lobby.list && viewItem == group",
           "group": "9_remove"
         }
       ]
@@ -718,6 +805,79 @@
       {
         "command": "lobby.goToTheProject",
         "key": "l",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list",
+          "unfold": true
+        }
+      },
+      {
+        "command": "lobby.foldTheGroup",
+        "key": "h",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.foldOrUnfold",
+        "key": "o",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveItUp",
+        "key": "alt+up",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveItDown",
+        "key": "alt+down",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveItUp",
+        "key": "shift+k",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveItDown",
+        "key": "shift+j",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.moveToGroup",
+        "key": "m",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.newGroup",
+        "key": "shift+n",
+        "when": "focusedView == lobby.list && listFocus && !inputFocus",
+        "args": {
+          "from": "list"
+        }
+      },
+      {
+        "command": "lobby.renameTheGroup",
+        "key": "r",
         "when": "focusedView == lobby.list && listFocus && !inputFocus",
         "args": {
           "from": "list"

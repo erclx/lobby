@@ -12,6 +12,12 @@ import type { PutBack } from '../windows/spot'
 import { chooseIcon } from './choose-icon'
 import { registerCommand } from './command'
 import { isGone, realFolder } from './folder'
+import {
+  createGroupCommands,
+  isGroup,
+  projectInFront,
+  type Target,
+} from './group-commands'
 import type { KeyboardRow } from './keyboard-row'
 import {
   addProject,
@@ -30,6 +36,7 @@ import type { TypedNumber } from './typed-number'
 import { rememberLineUp, undoChange } from './undo'
 import {
   clickOn,
+  type GroupRow,
   type ListView,
   openFolder,
   type ProjectRow,
@@ -51,10 +58,9 @@ const NO_LINE_UP = 'Lobby can line up windows on Windows only, for now.'
 /** What a key in the list passes, so it means the row the keyboard is on. */
 interface FromList {
   from: 'list'
+  /** Set on a key that goes into a group, and never folds one. */
+  unfold?: boolean
 }
-
-/** What a command acts on, being a row of the list or a folder alone. */
-type Target = ProjectRow | { folder: string }
 
 function isFromList(target?: Target | FromList): target is FromList {
   return target !== undefined && 'from' in target && target.from === 'list'
@@ -63,12 +69,34 @@ function isFromList(target?: Target | FromList): target is FromList {
 interface Choice extends vscode.QuickPickItem {
   /** The project's folder, missing on the item that browses for one. */
   folder?: string
+  /** Set on the item that makes a group, with the name typed for it. */
+  newGroup?: { name?: string }
 }
 
 function browseChoice(): Choice {
   return {
     label: 'Browse for a folder',
     iconPath: new vscode.ThemeIcon('folder-opened'),
+  }
+}
+
+/**
+ * Offers a group by the name typed. The name stays out of the label, since VS
+ * Code sorts by how well a label fits, and a project that fits comes first.
+ */
+function groupChoice(typed: string): Choice {
+  const name = typed.trim()
+  const label = 'New group'
+  const iconPath = new vscode.ThemeIcon('add')
+  if (label.toLowerCase().startsWith(name.toLowerCase())) {
+    return { label, iconPath, newGroup: {} }
+  }
+  return {
+    label,
+    iconPath,
+    description: `called ${name}`,
+    alwaysShow: true,
+    newGroup: { name },
   }
 }
 
@@ -110,8 +138,8 @@ async function chooseProject(
   folder: string,
 ): Promise<Choice | undefined> {
   const box = vscode.window.createQuickPick<Choice>()
-  box.title = 'Add project'
-  box.placeholder = 'Type a project name'
+  box.title = 'Add a project or a group'
+  box.placeholder = 'Type a project name, or make a group'
   box.busy = true
   box.items = [browseChoice()]
   const chosen = new Promise<Choice | undefined>((resolve) => {
@@ -126,13 +154,19 @@ async function chooseProject(
   box.show()
   void findProjects(folder).then((found = []) => {
     const known = new Set(list.projects.map(({ path }) => realFolder(path)))
-    box.items = [
-      ...found
-        .filter((project) => !known.has(realFolder(project)))
-        .map(choiceOf),
-      // Shown for any text once the search is over, and never picked before it
-      { ...browseChoice(), alwaysShow: true },
-    ]
+    const projects = found
+      .filter((project) => !known.has(realFolder(project)))
+      .map(choiceOf)
+    const offer = (typed: string) => {
+      box.items = [
+        ...projects,
+        groupChoice(typed),
+        // Shown for any text once the search is over, and never picked before it
+        { ...browseChoice(), alwaysShow: true },
+      ]
+    }
+    offer(box.value)
+    box.onDidChangeValue(offer)
     box.busy = false
   })
   try {
@@ -202,6 +236,17 @@ export function registerCommands({
     return outcome
   }
 
+  /** Saves a change that the rows show, and speaks when they do not. */
+  async function saveInSight(
+    rule: (list: ProjectList) => Answer,
+  ): Promise<boolean> {
+    const { changed, says } = await save(rule)
+    if (!changed || !view.isVisible) {
+      void vscode.window.showInformationMessage(says)
+    }
+    return changed
+  }
+
   async function remember(
     windows: readonly PutBack[],
     id: string,
@@ -244,15 +289,10 @@ export function registerCommands({
   }
 
   /** Adds a project, and says whether it was new. */
-  async function add(folder: string): Promise<boolean> {
-    const { changed, says } = await save((list) =>
+  function add(folder: string): Promise<boolean> {
+    return saveInSight((list) =>
       addProject(list, folder, randomUUID(), realFolder),
     )
-    // The new row says it, unless the section is out of sight
-    if (!changed || !view.isVisible) {
-      void vscode.window.showInformationMessage(says)
-    }
-    return changed
   }
 
   async function findFolder(from: string): Promise<void> {
@@ -277,6 +317,13 @@ export function registerCommands({
         if (pressed) await explain(store, () => findFolder(folder))
       })
   }
+
+  const groups = createGroupCommands({
+    store,
+    save,
+    saveInSight,
+    sayWithUndo,
+  })
 
   async function chooseTarget(): Promise<string | undefined> {
     if (view.projects.length === 0) {
@@ -342,16 +389,48 @@ export function registerCommands({
     else void vscode.window.showInformationMessage(says)
   }
 
-  /** Takes off the row the keyboard is on, and goes to the next or the last. */
   async function takeOffByKey(): Promise<void> {
     const row = await keyboard.ask()
     // Never the project in front instead, which the person did not point at
-    if (row?.kind !== 'project') return
+    if (row && row.kind !== 'add') await takeOffRow(row)
+  }
+
+  /**
+   * Takes off a row, and puts the keyboard on the next one or the last. A group
+   * leaves its projects, so the keyboard goes to the first of those.
+   */
+  async function takeOffRow(row: ProjectRow | GroupRow): Promise<void> {
     const { rows } = view
     const place = rows.findIndex(({ key }) => key === row.key)
     const next = rows[place + 1] ?? rows[place - 1]
-    await takeOff(row.folder)
-    await view.focusRow(next?.key)
+    if (row.kind === 'project') await takeOff(row.folder)
+    else await groups.remove(row.group)
+    const [first] = row.kind === 'group' ? row.projects : []
+    await view.focusRow((first ?? next)?.key)
+  }
+
+  /** Carries the row the keyboard is on along, by the number typed before it. */
+  async function moveByKey(by: number): Promise<void> {
+    const row = await keyboard.ask()
+    if (!row || row.kind === 'add') return
+    // Nothing to say at either end, where the row in sight does not move
+    const { changed } = await save(groups.moving(row, by))
+    if (changed) await view.focusRow(row.key)
+  }
+
+  async function move(target: Target | undefined, by: number): Promise<void> {
+    const folder = target ? undefined : projectInFront()
+    const moving = target ?? (folder === undefined ? undefined : { folder })
+    if (moving) await saveInSight(groups.moving(moving, by))
+  }
+
+  /** Goes into a group, and does what a click does on any other row. */
+  async function goInto(): Promise<void> {
+    const row = await keyboard.ask()
+    if (!row) return
+    await vscode.commands.executeCommand(
+      row.kind === 'group' ? 'list.expand' : 'list.select',
+    )
   }
 
   async function chooseGone(): Promise<string | undefined> {
@@ -380,17 +459,31 @@ export function registerCommands({
     }
     const choice = await chooseIcon(project)
     if (!choice) return
-    const { changed, says } = await save((now) =>
+    await saveInSight((now) =>
       setIcon(now, project.path, choice.icon, randomUUID()),
     )
-    // The row shows it, unless the section is out of sight
-    if (!changed || !view.isVisible) {
-      void vscode.window.showInformationMessage(says)
-    }
   }
 
   function takeItBack(): Promise<void> {
     return keyboard.inTurn(() => undo())
+  }
+
+  /** The project a command means, which is the one in front without a row. */
+  function folderOf(target?: Target): string | undefined {
+    if (!target) return projectInFront()
+    return isGroup(target) ? undefined : target.folder
+  }
+
+  function groupOf(target?: Target): string | undefined {
+    return target && isGroup(target) ? target.group : undefined
+  }
+
+  /** Notes a click on a trash can, and says whether the last was a moment ago. */
+  function isSecondClick(target?: Target): boolean {
+    const now = performance.now()
+    const isSecond = target !== undefined && now - lastTaken < DOUBLE_CLICK_MS
+    if (!isSecond) lastTaken = now
+    return isSecond
   }
 
   const commands: Record<string, (row?: Target) => Promise<void>> = {
@@ -401,6 +494,10 @@ export function registerCommands({
         ? { folder: undefined }
         : await chooseProject(list, folder)
       if (!choice) return
+      if ('newGroup' in choice) {
+        await groups.make(choice.newGroup?.name)
+        return
+      }
       const picked = choice.folder ?? (await browse('Add project', 'Add'))
       if (!picked || !(await add(picked))) return
       await switcher.leaveTheList()
@@ -412,31 +509,40 @@ export function registerCommands({
       else void vscode.window.showInformationMessage('Open a project first.')
     },
     async takeItOffTheList(row) {
-      const now = performance.now()
-      if (row && now - lastTaken < DOUBLE_CLICK_MS) return
-      lastTaken = now
-      const folder = row?.folder ?? openFolder()
+      if (isSecondClick(row)) return
+      const folder = folderOf(row)
       if (folder) await takeOff(folder)
-      else void vscode.window.showInformationMessage('Open a project first.')
     },
     async findTheFolder(row) {
-      const from = row?.folder ?? (await chooseGone())
+      const from = row ? folderOf(row) : await chooseGone()
       if (from) await findFolder(from)
     },
     async goToTheProject(row) {
       if (!row) return search(false)
-      await goTo(row.folder, 'kind' in row || switcher.isOnTheList)
+      const folder = folderOf(row)
+      if (folder) await goTo(folder, 'kind' in row || switcher.isOnTheList)
     },
     searchTheList: () => search(false),
     async changeTheIcon(row) {
-      const folder = row?.folder ?? openFolder()
+      const folder = folderOf(row)
       if (folder) await changeIcon(folder)
-      else void vscode.window.showInformationMessage('Open a project first.')
     },
     async closeTheWindow(row) {
-      const folder = row?.folder ?? openFolder()
+      const folder = folderOf(row)
       if (folder) await closeWindow(folder)
-      else void vscode.window.showInformationMessage('Open a project first.')
+    },
+    moveItUp: (row) => move(row, -1),
+    moveItDown: (row) => move(row, 1),
+    async moveToGroup(row) {
+      const folder = folderOf(row)
+      if (folder) await groups.moveToGroup(folder)
+    },
+    async newGroup() {
+      await groups.make()
+    },
+    renameTheGroup: (row) => groups.rename(groupOf(row)),
+    async ungroup(row) {
+      if (!isSecondClick(row)) await groups.remove(groupOf(row))
     },
     async lineUpWindows() {
       if (!lineUp) {
@@ -462,12 +568,23 @@ export function registerCommands({
     openTheListFile: () => openListFile(store),
   }
 
-  /** Runs a command as a click on the row the keyboard is on would. */
-  function onItsRow(run: (row: ProjectRow) => Promise<void>) {
+  /** Runs a command on the project the keyboard is on, or says why not. */
+  function onItsRow(
+    run: (row: ProjectRow) => Promise<void>,
+    sayOnGroup?: string,
+  ) {
     return async () => {
       const row = await keyboard.inTurn(keyboard.ask)
       if (row?.kind === 'project') await run(row)
+      else if (row?.kind === 'group' && sayOnGroup) {
+        void vscode.window.showInformationMessage(sayOnGroup)
+      }
     }
+  }
+
+  /** Leaves the keyboard on a row that a box took it from. */
+  async function goBackTo(key: string): Promise<void> {
+    await keyboard.inTurn(() => view.focusRow(key))
   }
 
   /** Runs a command once the keys before it can no longer close its box. */
@@ -479,14 +596,46 @@ export function registerCommands({
   }
 
   /** What a key in the list does instead, given the number typed before it. */
-  const byKey: Record<string, (count?: number) => Promise<void>> = {
+  const byKey: Record<
+    string,
+    (count?: number, args?: FromList) => Promise<void>
+  > = {
     takeItOffTheList: () => keyboard.inTurn(takeOffByKey),
     findTheFolder: onItsRow(({ folder }) => findFolder(folder)),
-    changeTheIcon: onItsRow(({ folder }) => changeIcon(folder)),
+    changeTheIcon: onItsRow(
+      ({ folder }) => changeIcon(folder),
+      'A group has no icon.',
+    ),
     closeTheWindow: onItsRow(({ folder }) => closeWindow(folder)),
     // At once, or a key pressed right after it would go first
     undo: takeItBack,
-    goToTheProject: (count) => keyboard.inTurn(() => clickRow(count)),
+    goToTheProject: (count, args) =>
+      keyboard.inTurn(() =>
+        args?.unfold && count === undefined ? goInto() : clickRow(count),
+      ),
+    moveItUp: (count = 1) => keyboard.inTurn(() => moveByKey(-count)),
+    moveItDown: (count = 1) => keyboard.inTurn(() => moveByKey(count)),
+    moveToGroup: onItsRow(async ({ folder, key }) => {
+      if (await groups.moveToGroup(folder)) await goBackTo(key)
+    }, 'A group cannot go into a group.'),
+    newGroup: afterTheRest(async () => {
+      const key = await groups.make()
+      if (key) await goBackTo(key)
+    }),
+    async renameTheGroup() {
+      const row = await keyboard.inTurn(keyboard.ask)
+      if (row?.kind === 'group') await groups.rename(row.group)
+      else if (row?.kind === 'project') {
+        void vscode.window.showInformationMessage(
+          'Only a group can be renamed.',
+        )
+      }
+    },
+    ungroup: () =>
+      keyboard.inTurn(async () => {
+        const row = await keyboard.ask()
+        if (row?.kind === 'group') await takeOffRow(row)
+      }),
     searchTheList: afterTheRest(() => search(true)),
   }
 
@@ -503,7 +652,7 @@ export function registerCommands({
           // Used up by a key that has no use for it, so `3dd` takes off one
           const count = number.take()
           if (!isFromList(target)) return run(target)
-          return (byKey[name] ?? afterTheRest(run))(count)
+          return (byKey[name] ?? afterTheRest(run))(count, target)
         }),
       rowCommands.has(`lobby.${name}`) ? sayLostRow : undefined,
     ),

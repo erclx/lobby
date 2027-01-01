@@ -19,7 +19,7 @@ async function run(command: string, ...args: unknown[]): Promise<void> {
   await vscode.commands.executeCommand(command, ...args)
 }
 
-/** Registers the keys that move in the list, type a number, and leave it. */
+/** Registers the keys that move in the list, fold, type a number, and leave. */
 export function registerKeys(
   view: ListView,
   switcher: Switcher,
@@ -46,6 +46,13 @@ export function registerKeys(
     goToTheFirst: (count = 1) => moveTo(count),
     goToTheLast: (count) =>
       count === undefined ? run('list.focusLast') : moveTo(count),
+    // On a project, VS Code goes to the group around it instead
+    foldTheGroup: () => run('list.collapse'),
+    async foldOrUnfold() {
+      // On a project, VS Code would go to it instead
+      const row = await keyboard.ask()
+      if (row?.kind === 'group') await run('list.toggleExpand')
+    },
   }
 
   const others: Record<string, (args?: KeyArgs) => Promise<void>> = {

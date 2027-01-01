@@ -105,6 +105,12 @@ function placeFor(
   return next < 0 ? rest.length : next
 }
 
+/** Why a row did not move, in the words that end `is already`. */
+function whereItIs(spot: ProjectSpot | GroupSpot): string {
+  if (!('by' in spot)) return 'there'
+  return spot.by < 0 ? 'at the top' : 'at the end'
+}
+
 /** Moves a project, and unfolds the group it joins so that it stays in sight. */
 export function moveProject(
   list: ProjectList,
@@ -122,7 +128,7 @@ export function moveProject(
   const to = placeFor(spot, at, lines, rest)
   if (typeof to === 'string') return { list, says: to }
   const name = projectName(folder)
-  if (to === at) return { list, says: `${name} is already there.` }
+  if (to === at) return { list, says: `${name} is already ${whereItIs(spot)}.` }
 
   const { project } = line
   const before = findGroup(list, project.group)
@@ -201,7 +207,7 @@ export function makeGroup(
     ),
     says: project
       ? `${projectName(project.path)} is in ${name}.`
-      : `Made the group ${name}.`,
+      : `Made the group ${name}. Drag projects onto it, or right-click one to move it.`,
   }
 }
 
@@ -267,7 +273,9 @@ export function moveGroup(
   const moved = groups[at]
   const to = placeAmong(spot, at, groups)
   if (!moved || to === undefined) return { list, says: GONE }
-  if (to === at) return { list, says: `${moved.name} is already there.` }
+  if (to === at) {
+    return { list, says: `${moved.name} is already ${whereItIs(spot)}.` }
+  }
   return {
     list: remember(
       { ...list, groups: groups.toSpliced(at, 1).toSpliced(to, 0, moved) },

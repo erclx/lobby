@@ -243,14 +243,15 @@ describe('moving a project', () => {
   })
 
   it.each([
-    ['up from the top', 'alpha', { by: -1 }],
-    ['down from the end', 'echo', { by: 1 }],
-    ['onto itself', 'canon', { onto: at('canon') }],
-    ['to the place it has', 'canon', { group: WORK, place: 'top' }],
-  ] as const)('changes nothing %s', (_name, project, spot) => {
-    const { list } = moveProject(LIST, at(project), spot, 'one')
+    ['up from the top', 'alpha', { by: -1 }, 'at the top'],
+    ['down from the end', 'echo', { by: 1 }, 'at the end'],
+    ['onto itself', 'canon', { onto: at('canon') }, 'there'],
+    ['to its own place', 'canon', { group: WORK, place: 'top' }, 'there'],
+  ] as const)('changes nothing %s', (_name, project, spot, where) => {
+    const { list, says } = moveProject(LIST, at(project), spot, 'one')
 
     expect(list).toBe(LIST)
+    expect(says).toBe(`${project} is already ${where}.`)
   })
 
   it.each([
@@ -285,7 +286,7 @@ describe('making a group', () => {
     const { list, says } = makeGroup(listOf('alpha', '-Work'), ' Hobby ', 'one')
 
     expect(rowsOf(list)).toEqual(['alpha', '-Work', '-Hobby'])
-    expect(says).toBe('Made the group Hobby.')
+    expect(says).toMatch(/^Made the group Hobby\. Drag/)
   })
 
   it('puts a project into it', () => {
