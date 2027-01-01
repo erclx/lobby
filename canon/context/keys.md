@@ -25,6 +25,14 @@ A key in the list passes `{ "from": "list" }`, which makes its command mean the 
 
 `lobby.typingNumber` is true while a number is being typed, for a `when` of your own.
 
+### A click that lost its row
+
+VS Code forgets every row while it draws them again, for a few milliseconds. A click on a menu or an icon in that moment reaches Lobby without its row, and must never mean the project in front.
+
+- Such a click passes an empty argument, and the Command Palette and a key of your own pass none. `registerCommand` tells the two apart by their number.
+- Each command under `view/item/context` in `package.json` then does nothing and says so, so a new one is covered from the start
+- A button beside the title passes an empty argument too, whenever no row has the keyboard, and runs as always
+
 ### Who gets a key
 
 An extension's key weighs 400 plus its place in that extension's own list, and the highest wins. The Vim extension's last list key is its 63rd, and it has 75 in all. The 76 entries without a key in `package.json` put Lobby's list keys behind that, and VS Code leaves them out of the shortcut list.
