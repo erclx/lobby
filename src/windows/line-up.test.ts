@@ -125,20 +125,21 @@ describe('lining up', () => {
     expect(desktop.frames).toEqual([CENTER])
   })
 
-  it('names what it missed the way the list does', async () => {
-    const desktop = new FakeDesktop(onDesktop(1, 'alpha', AWAY))
-    const lineUp = lineUpOn(
-      desktop,
-      project('alpha'),
-      project('bravo'),
-      project('charlie'),
-    )
+  it.each([
+    [['bravo', 'charlie'], 'The windows of bravo and charlie were'],
+    [['bravo', 'charlie', 'delta'], 'of bravo, charlie, and delta were'],
+  ])(
+    'names what it missed the way the list does, in %j',
+    async (missed, words) => {
+      const desktop = new FakeDesktop(onDesktop(1, 'alpha', AWAY))
+      const lineUp = lineUpOn(desktop, ...['alpha', ...missed].map(project))
 
-    const { says } = await lineUp.run(everyFolder)
+      const { says } = await lineUp.run(everyFolder)
 
-    expect(says).toContain('bravo and charlie')
-    expect(says).not.toContain('WSL')
-  })
+      expect(says).toContain(words)
+      expect(says).not.toContain('WSL')
+    },
+  )
 
   it.each([
     ['every window is there already', [onDesktop(1, 'alpha', CENTER)]],

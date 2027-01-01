@@ -1,4 +1,11 @@
-import { chmod, mkdir, readdir, rename, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  readdir,
+  rename,
+  writeFile,
+} from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Page } from '@playwright/test'
@@ -145,6 +152,22 @@ test.describe('a list with projects', () => {
       // Nobody could clear the folder after the test otherwise
       await chmod(lobby, 0o700)
     }
+  })
+
+  test('hover text still comes when the same list is saved meanwhile', async ({
+    window,
+    home,
+  }) => {
+    const file = path.join(home, 'lobby/list.json')
+    const again = `${file}.again`
+    await copyFile(file, again)
+    await goToRow(window)
+
+    await projectRow(window, 'bravo').hover()
+    // Swapped in one step like every save, since Lobby can read half a file
+    await rename(again, file)
+
+    await expect(window.locator('.monaco-hover')).toContainText('repos')
   })
 
   test('takes off a project, leaves its folder, and undoes it', async ({

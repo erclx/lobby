@@ -152,8 +152,8 @@ export async function openTerminal(window: Page): Promise<void> {
 
 /**
  * Takes a path in VS Code's own file picker, with the button of that name. The
- * picker fills in its start folder late, and until it lists the folder of the
- * typed path, the button goes up a folder instead.
+ * picker writes its start folder over what was typed until it lists that folder,
+ * and until it lists the folder of the typed path, the button goes up instead.
  */
 export async function pickPath(
   window: Page,
@@ -163,7 +163,7 @@ export async function pickPath(
   const box = inputBox(window)
   const text = box.getByRole('textbox')
   await expect(box.getByRole('button', { name: button })).toBeVisible()
-  await expect(text).toHaveValue(/[\\/]$/)
+  await expect(box.getByRole('option', { name: '..' })).toBeVisible()
   await text.fill(target)
   await expect(
     box.getByRole('option', { name: path.basename(target) }),

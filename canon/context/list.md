@@ -29,6 +29,8 @@ Tells a window that another one changed something, for the list and for the open
 - When a folder cannot be watched, such as when Linux has no watcher left, it looks every second instead
 - Two changes in a row can leave a folder with the same time, so a look at the open windows compares names
 - Some folders take a watcher and send no events, so a window also reads the file when it comes to the front
+- Reads of the list can overtake each other, so wait for `view.refresh()` before you look at `view.rows`. It settles once the rows are at least as new as the call, even when a newer read took its place.
+- Drawing the rows takes away the hover text one shows or is about to show, so Lobby draws them only when something changed. Whatever changes a row's word has to draw it itself.
 
 ### `src/list/icon.ts`
 

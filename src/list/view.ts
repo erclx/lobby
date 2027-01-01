@@ -1,4 +1,5 @@
 import { homedir } from 'node:os'
+import { isDeepStrictEqual } from 'node:util'
 
 import * as vscode from 'vscode'
 
@@ -6,6 +7,7 @@ import { type Counts, isSame, totalOf } from '../waiting/counts'
 import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
 import { isGone, realFolder } from './folder'
 import { drawIcon, type DrawnIcon } from './icon'
+import { showLatest } from './latest'
 import {
   isListed,
   type ProjectList,
@@ -39,6 +41,13 @@ interface AddRow {
 
 export type Row = ProjectRow | AddRow
 
+/** What one look at the list found. */
+interface Reading {
+  rows: Row[]
+  state: 'ready' | 'unreadable'
+  message?: string
+}
+
 export interface ListView extends vscode.Disposable {
   readonly isVisible: boolean
   /** The projects as they show now, for a command that offers a choice. */
@@ -49,7 +58,10 @@ export interface ListView extends vscode.Disposable {
   readonly selected: readonly Row[]
   /** Grows with every step of drawing the rows, when `selected` can miss some. */
   readonly draws: number
-  /** Reads the list again, checks each folder, and draws it. */
+  /**
+   * Reads the list again, checks each folder, and draws the rows unless they
+   * are the same. `rows` is at least as new as this call once it settles.
+   */
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
   redraw(): void
@@ -151,7 +163,8 @@ function drawProject(
   // Most rows a person looks for are open, so those stay quiet
   const state = word === 'open' ? [] : [word]
   item.id = folder
-  item.resourceUri = rowAddress(real)
+  // VS Code soon redraws a row that has one, and its hover text is lost
+  if (waiting > 0) item.resourceUri = rowAddress(real)
   item.description = [...state, ...(where ? [where] : [])].join(', ')
   item.tooltip = [
     projectName(folder),
@@ -183,7 +196,6 @@ function drawAdd(row: AddRow): vscode.TreeItem {
 
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
-  let reads = 0
   let draws = 0
   let counts: Counts = new Map()
   /** Why there are no numbers, when there are none. */
@@ -221,11 +233,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   }
   const watching = tree.onDidChangeVisibility(drawAround)
 
-  async function read(): Promise<{
-    rows: Row[]
-    state: 'ready' | 'unreadable'
-    message?: string
-  }> {
+  async function read(): Promise<Reading> {
     try {
       const { list, isNewer } = await store.read()
       return {
@@ -241,14 +249,15 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     }
   }
 
-  async function refresh(): Promise<void> {
-    reads += 1
-    const mine = reads
+  async function readOnceReady(): Promise<Reading> {
     // Drawn before the windows answered, every open project would say closed
     const [next] = await Promise.all([read(), switcher.ready])
-    // A later read can finish first, and an older one must not cover it
-    if (mine !== reads) return
-    rows = next.rows
+    return next
+  }
+
+  async function show(next: Reading): Promise<void> {
+    const isNew = !isDeepStrictEqual(rows, next.rows)
+    if (isNew) rows = next.rows
     aboutList = next.message
     drawAround()
     await vscode.commands.executeCommand(
@@ -256,9 +265,12 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       'lobby.listState',
       next.state,
     )
-    changed.fire()
+    // Drawing a row takes away the hover text it shows or is about to show
+    if (isNew) changed.fire()
     refreshed.fire()
   }
+
+  const refresh = showLatest(readOnceReady, show)
 
   /** Puts the keyboard on a row, or on the section when it has none. */
   async function moveTo(row: Row | undefined): Promise<void> {

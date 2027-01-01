@@ -17,8 +17,10 @@ export interface LineUp {
   putBack(windows: readonly PutBack[]): Promise<string>
 }
 
+/** Joins two names or more. `Intl` can take seconds on Windows the first time. */
 function inWords(names: readonly string[]): string {
-  return new Intl.ListFormat('en').format(names)
+  const comma = names.length > 2 ? ',' : ''
+  return `${names.slice(0, -1).join(', ')}${comma} and ${names.at(-1)}`
 }
 
 function describeMissed(names: readonly string[]): string {

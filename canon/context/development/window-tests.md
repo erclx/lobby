@@ -43,6 +43,8 @@ Holds what a run leaves, and git ignores it. Each test gets a folder with its pi
 ## Gotchas
 
 - `xvfb-run` has to be installed on Linux.
+- Save a list the way Lobby does, by swapping in a finished file. Lobby can read one that is written in place while it is still half there.
+- VS Code's folder picker writes its start folder over a path typed too soon, so `pickPath` waits until it lists that folder
 - Take the committed pictures on Linux or WSL, since fonts differ between systems and every picture would change.
 
 ### Side by side
