@@ -44,6 +44,9 @@ const OPEN_FILE = 'Open the list file'
 
 const FIND_FOLDER = 'Find the folder'
 
+const LOST_ROW =
+  'The list was just changing, so that click did nothing. Try again.'
+
 const NO_LINE_UP = 'Lobby can line up windows on Windows only, for now.'
 
 /** What a key in the list passes, so it means the row the keyboard is on. */
@@ -173,6 +176,11 @@ interface Parts {
   closeWindow: CloseWindow
   keyboard: KeyboardRow<Row>
   number: TypedNumber
+  /**
+   * Each command that a row's menu or icon can run, by its full name. VS Code
+   * passes an empty row for a click that comes while it draws them again.
+   */
+  rowCommands: ReadonlySet<string>
 }
 
 export function registerCommands({
@@ -183,6 +191,7 @@ export function registerCommands({
   closeWindow,
   keyboard,
   number,
+  rowCommands,
 }: Parts): vscode.Disposable[] {
   let lastTaken = -Infinity
 
@@ -477,14 +486,22 @@ export function registerCommands({
     searchTheList: afterTheRest(() => search(true)),
   }
 
+  /** Never the project in front instead, which nobody clicked. */
+  async function sayLostRow(): Promise<void> {
+    void vscode.window.showInformationMessage(LOST_ROW)
+  }
+
   return Object.entries(commands).map(([name, run]) =>
-    registerCommand(name, (target?: Target | FromList) =>
-      explain(store, () => {
-        // Used up by a key that has no use for it, so `3dd` takes off one
-        const count = number.take()
-        if (!isFromList(target)) return run(target)
-        return (byKey[name] ?? afterTheRest(run))(count)
-      }),
+    registerCommand(
+      name,
+      (target?: Target | FromList) =>
+        explain(store, () => {
+          // Used up by a key that has no use for it, so `3dd` takes off one
+          const count = number.take()
+          if (!isFromList(target)) return run(target)
+          return (byKey[name] ?? afterTheRest(run))(count)
+        }),
+      rowCommands.has(`lobby.${name}`) ? sayLostRow : undefined,
     ),
   )
 }

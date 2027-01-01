@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 
 import * as vscode from 'vscode'
 
+import type { contributes } from '../package.json'
 import type { Machine } from './claude/sessions'
 import { registerCommand } from './list/command'
 import { registerCommands } from './list/commands'
@@ -59,6 +60,17 @@ function prepareLineUp(roster: Roster): LineUp | undefined {
   })
 }
 
+/**
+ * Each command that a row's menu or icon can run. The buttons beside the title
+ * stay out, since they pass no row whenever the keyboard is elsewhere.
+ */
+function rowCommands({
+  packageJSON,
+}: vscode.Extension<unknown>): ReadonlySet<string> {
+  const { menus }: typeof contributes = packageJSON.contributes
+  return new Set(menus['view/item/context'].map(({ command }) => command))
+}
+
 /** Lets the other windows ask this one what it has open, or to close. */
 async function answerWindows(
   folder: string,
@@ -112,6 +124,7 @@ export async function activate(
       closeWindow: createCloser(switcher, roster, machine),
       keyboard,
       number,
+      rowCommands: rowCommands(context.extension),
     }),
     ...registerKeys(view, switcher, keyboard, number),
     registerCommand('focusTheList', async (args?: FocusArgs) => {

@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 
 import {
   bindKey,
+  expectNumber,
   goToRow,
   inputBox,
   keyboardRow,
@@ -70,7 +71,10 @@ async function pressClose(window: Page, name: string): Promise<void> {
 test.describe('with Claude Code', () => {
   test.use({ situation: 'projects' })
 
-  for (const status of ['busy', 'waiting'] as const) {
+  for (const [status, number] of [
+    ['busy', 'none'],
+    ['waiting', '1'],
+  ] as const) {
     test(`asks before closing a window where Claude is ${status}, and Enter keeps it`, async ({
       window,
       desktop,
@@ -78,6 +82,8 @@ test.describe('with Claude Code', () => {
     }, testInfo) => {
       const { bravo, pid } = await openBravo(desktop, window, home)
       await answerAsClaude(home, [inBravo(status, pid)])
+      // A new number has the rows drawn again, and a click then is refused
+      await expectNumber(window, 'bravo', number)
 
       await pressClose(window, 'bravo')
       const question = window.getByPlaceholder('Claude is running in bravo.')
