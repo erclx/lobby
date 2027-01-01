@@ -5,12 +5,14 @@ import type { Locator } from '@playwright/test'
 
 import { expect, test, THEME_NAMES } from '../support/window'
 import type { CaptureCase } from './capture-case'
+import { GROUP_CASES } from './cases/groups'
 import { LIST_CASES } from './cases/list'
 import { SECTION_CASES } from './cases/section'
 import { WAITING_CASES } from './cases/waiting'
 
 /** One folder of pictures per part of the product, each with its own cases file. */
 const PARTS: Readonly<Record<string, readonly CaptureCase[]>> = {
+  groups: GROUP_CASES,
   list: LIST_CASES,
   section: SECTION_CASES,
   waiting: WAITING_CASES,
@@ -30,10 +32,10 @@ async function writePicture(target: Locator, file: string): Promise<void> {
 }
 
 for (const [part, cases] of Object.entries(PARTS)) {
-  for (const { name, situation, arrange } of cases) {
+  for (const { name, situation, isFirstStart = false, arrange } of cases) {
     for (const theme of THEME_NAMES) {
       test.describe(`${part}/${name}`, () => {
-        test.use({ theme, situation })
+        test.use({ theme, situation, onTop: !isFirstStart })
 
         test(theme, async ({ window }) => {
           await arrange(window)

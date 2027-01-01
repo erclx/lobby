@@ -15,8 +15,9 @@ It takes the name of a situation, such as `bun run dev empty`, and shares the si
 
 ### `scripts/dev/`
 
-Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. A film needs a fresh server and 9 seconds to load, since a slow page draws an empty panel until the helper in `close-panel/` closes it.
+Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. A film needs a fresh server and 9 seconds to load, since a small extension in `tidy-page/` first brings the page in order.
 
+- `tidy-page/` closes an empty panel that a slow page draws, and moves Lobby to the top of the Explorer, where a person drags it. VS Code draws that order only on the next load, so the page loads twice the first time.
 - The opening page starts at port 8420 and takes the next free one, so each worktree can serve its own
 - A link points at the opening page, which holds the key, so the key never reaches a pull request
 - The opening page answers a request for `localhost` or `127.0.0.1` alone, since a website can point a name of its own at this machine

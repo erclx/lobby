@@ -46,6 +46,14 @@ export interface Desktop {
   bringForward: (window: Page) => Promise<void>
 }
 
+/** The sections of the Explorer in order, with Lobby above the files. */
+const ON_TOP = [
+  'lobby.list',
+  'workbench.explorer.fileView',
+  'outline',
+  'timeline',
+].map((id, order) => ({ id, isHidden: false, order }))
+
 /** Finds a window by the project in its title, such as `notes.md - alpha`. */
 async function findWindow(
   app: ElectronApplication,
@@ -65,6 +73,11 @@ interface WindowFixtures {
   trusted: boolean
   /** Whether the Vim extension is there too, which wants some of Lobby's keys. */
   vim: boolean
+  /**
+   * Whether Lobby is the first section of the Explorer, where a person drags
+   * it. Off, it is the last, where a new user finds it.
+   */
+  onTop: boolean
   /** A file of the project to start in, by name. Without one, no editor opens. */
   file: string | undefined
   /** The made-up home folder, holding `repos` and the list in `lobby`. */
@@ -107,6 +120,25 @@ async function warmUp(vscode: string): Promise<void> {
   }
 }
 
+/**
+ * Puts Lobby above the files in the Explorer, as dragging its title there once
+ * does. VS Code keeps the order in this database, for every window.
+ */
+async function putOnTop(user: string): Promise<void> {
+  // Loaded here alone, since Node 22 warns about it and few runs need it
+  const { DatabaseSync } = await import('node:sqlite')
+  const folder = path.join(user, 'User', 'globalStorage')
+  await mkdir(folder, { recursive: true })
+  const database = new DatabaseSync(path.join(folder, 'state.vscdb'))
+  database.exec(
+    'CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)',
+  )
+  database
+    .prepare('INSERT INTO ItemTable VALUES (?, ?)')
+    .run('workbench.explorer.views.state.hidden', JSON.stringify(ON_TOP))
+  database.close()
+}
+
 /** A real VS Code with the packaged Lobby installed, and nothing of the user's. */
 export const test = base.extend<WindowFixtures, PartFixtures>({
   hiddenScreen: [
@@ -145,6 +177,7 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
   situation: ['empty', { option: true }],
   trusted: [true, { option: true }],
   vim: [false, { option: true }],
+  onTop: [false, { option: true }],
   file: [undefined, { option: true }],
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads the parameter's shape
   home: async ({}, use) => {
@@ -161,7 +194,7 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
     })
   },
   desktop: async (
-    { theme, situation, trusted, vim, file, hiddenScreen, vscode, home },
+    { theme, situation, trusted, vim, onTop, file, hiddenScreen, vscode, home },
     use,
     testInfo,
   ) => {
@@ -170,6 +203,7 @@ export const test = base.extend<WindowFixtures, PartFixtures>({
     const [stage] = await Promise.all([
       buildSituation(situation, home),
       mkdir(path.join(user, 'User'), { recursive: true }),
+      ...(onTop ? [putOnTop(user)] : []),
     ])
     await writeFile(
       path.join(user, 'User', 'settings.json'),

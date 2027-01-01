@@ -33,6 +33,7 @@ Holds what every way of opening Lobby shares, the localhost page included. A spe
 
 - `vscode.ts` pins the versions of VS Code and the Vim extension, so a new release never breaks a run by surprise
 - `window.ts` sets `USERPROFILE` to the made-up home, since Windows ignores `HOME`, and takes that folder by its true name, since Windows can give a short one such as `RUNNER~1`
+- `onTop` in `window.ts` starts VS Code with Lobby above the files, by writing the order of the sections into VS Code's own `state.vscdb` first. The pictures take it, all but `section/folded`, which shows what a new user finds. The other tests keep Lobby at the bottom.
 - `screen.ts` gives each part of a run its hidden screen on Linux, and stops the run when there is none
 - `situation.ts` names what the list can show, and builds the made-up home folder for it. A feature adds its own there and to the picker in `.vscode/tasks.json`, which a test compares.
 
