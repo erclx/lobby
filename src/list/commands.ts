@@ -345,7 +345,7 @@ export function registerCommands({
   }
 
   /** Does what a click does, on the keyboard's row or the one in this place. */
-  async function clickRow(place?: number): Promise<void> {
+  async function clickRow(place?: number, unfold = false): Promise<void> {
     if (place === undefined) {
       await vscode.commands.executeCommand('list.select')
       return
@@ -357,7 +357,9 @@ export function registerCommands({
     }
     if (row.kind === 'group') {
       await view.focusRow(row.key)
-      await vscode.commands.executeCommand('list.toggleExpand')
+      await vscode.commands.executeCommand(
+        unfold ? 'list.expand' : 'list.toggleExpand',
+      )
       return
     }
     const { command, arguments: args = [] } = clickOn(row)
@@ -608,7 +610,9 @@ export function registerCommands({
     undo: takeItBack,
     goToTheProject: (count, args) =>
       keyboard.inTurn(() =>
-        args?.unfold && count === undefined ? goInto() : clickRow(count),
+        args?.unfold && count === undefined
+          ? goInto()
+          : clickRow(count, args?.unfold),
       ),
     moveItUp: (count = 1) => keyboard.inTurn(() => moveByKey(-count)),
     moveItDown: (count = 1) => keyboard.inTurn(() => moveByKey(count)),
