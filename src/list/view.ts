@@ -5,12 +5,14 @@ import * as vscode from 'vscode'
 
 import { type Counts, isSame, totalOf, waitingIn } from '../waiting/counts'
 import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
+import { createDrag } from './drag'
 import { isGone, realFolder } from './folder'
 import { createFolds } from './folds'
 import { arrange, foldGroup, groupsOf } from './groups'
 import { drawIcon, type DrawnIcon } from './icon'
 import { showLatest } from './latest'
 import {
+  type Answer,
   type Group,
   isListed,
   type Project,
@@ -300,15 +302,18 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   const changed = new vscode.EventEmitter<void>()
   const refreshed = new vscode.EventEmitter<void>()
   const folds = createFolds({
-    save: async (id, isFolded) => {
-      await store.change((list) => ({
-        list: foldGroup(list, id, isFolded),
-        says: '',
-      }))
-    },
+    save: (id, isFolded) =>
+      change((list) => ({ list: foldGroup(list, id, isFolded), says: '' })),
     refresh: () => void refresh(),
   })
   const tree = vscode.window.createTreeView<Row>(LIST, {
+    dragAndDropController: createDrag({
+      rowOf,
+      async save(rule) {
+        await change(rule)
+        await refresh()
+      },
+    }),
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
       getChildren(row) {
@@ -337,6 +342,16 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     },
   })
 
+  /** Saves what a person did to a row itself, which shows without words. */
+  async function change(rule: (list: ProjectList) => Answer): Promise<void> {
+    try {
+      await store.change(rule)
+    } catch (error) {
+      if (!(error instanceof ListError)) throw error
+      void vscode.window.showErrorMessage(error.message)
+    }
+  }
+
   /** The group a project is in, as its row shows now. */
   function groupAround(row: Row): GroupRow | undefined {
     if (row.kind !== 'project' || row.group === undefined) return undefined
@@ -352,6 +367,10 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     })
   }
 
+  function rowOf(key: string): Row | undefined {
+    return [...rows, ...projectRows()].find((row) => row.key === key)
+  }
+
   function isFoldedGroup(row: Row): row is GroupRow {
     return row.kind === 'group' && folds.isFolded(row.group)
   }
@@ -362,12 +381,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     const saving = folds.fold(row.group, isFolded)
     changed.fire()
     refreshed.fire()
-    try {
-      await saving
-    } catch (error) {
-      if (!(error instanceof ListError)) throw error
-      void vscode.window.showErrorMessage(error.message)
-    }
+    await saving
   }
 
   /** Puts what waits above the rows, or in the title when those are folded. */
@@ -478,9 +492,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       )
     },
     focusRow: (key) =>
-      moveTo(
-        [...rows, ...projectRows()].find((row) => row.key === key) ?? rows[0],
-      ),
+      moveTo((key === undefined ? undefined : rowOf(key)) ?? rows[0]),
     async showNumber(text) {
       // Shown last, so a key pressed on seeing it already counts as typing one
       await vscode.commands.executeCommand(

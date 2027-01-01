@@ -395,10 +395,7 @@ export function registerCommands({
     if (row && row.kind !== 'add') await takeOffRow(row)
   }
 
-  /**
-   * Takes off a row, and puts the keyboard on the next one or the last. A group
-   * leaves its projects, so the keyboard goes to the first of those.
-   */
+  /** Takes off a row, and puts the keyboard on what comes in its place. */
   async function takeOffRow(row: ProjectRow | GroupRow): Promise<void> {
     const { rows } = view
     const place = rows.findIndex(({ key }) => key === row.key)

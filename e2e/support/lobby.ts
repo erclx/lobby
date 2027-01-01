@@ -68,6 +68,13 @@ export async function goToRow(window: Page): Promise<void> {
 export async function goToLongList(window: Page): Promise<void> {
   await goToRow(window)
   await window.getByRole('button', { name: /^Explorer Section/ }).click()
+  let last: number | undefined
+  // The sections slide to their new places, and a drag would miss its row
+  await expect(async () => {
+    const before = last
+    last = (await lobbySection(window).boundingBox())?.y
+    expect(last).toBe(before)
+  }).toPass({ timeout: 10_000, intervals: [200] })
   await goToRow(window)
 }
 
@@ -93,6 +100,36 @@ export async function chooseInMenu(
     await item.click({ timeout: 1_000 })
     await expect(item).toBeHidden({ timeout: 1_000 })
   }).toPass({ timeout: 10_000 })
+}
+
+/** Drags a row onto another, or onto the empty space below the list. */
+export async function dragRow(
+  window: Page,
+  name: string,
+  onto: string | 'space',
+): Promise<void> {
+  const centerOf = async (target: Locator) => {
+    const box = await target.boundingBox()
+    if (!box) throw new Error('Nothing to drag there')
+    return { x: box.x + 60, y: box.y + box.height / 2 }
+  }
+  const from = await centerOf(projectRow(window, name))
+  const below = await lobbySection(window).boundingBox()
+  if (!below) throw new Error('The section is out of sight')
+  const to =
+    onto === 'space'
+      ? { x: below.x + 60, y: below.y + below.height - 12 }
+      : await centerOf(projectRow(window, onto))
+  await window.mouse.move(from.x, from.y)
+  await window.mouse.down()
+  // VS Code starts a drag after a few pixels, and takes the row last crossed
+  await window.mouse.move(from.x + 8, from.y + 4, { steps: 4 })
+  await window.mouse.move(to.x, to.y, { steps: 10 })
+  // A group lights up together with everything in it
+  await expect(
+    lobbySection(window).locator('.drop-target').first(),
+  ).toBeAttached()
+  await window.mouse.up()
 }
 
 /** The row the keyboard is on. */

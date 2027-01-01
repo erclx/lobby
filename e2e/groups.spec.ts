@@ -1,9 +1,11 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import type { Page } from '@playwright/test'
 
 import {
   chooseInMenu,
+  dragRow,
   expectNumber,
   goToLongList,
   goToRow,
@@ -319,4 +321,71 @@ test('the box that adds a project makes a group by the name typed', async ({
   await window.keyboard.press('Enter')
 
   await namesAre(window, 'alpha bravo Work charlie delta Hobby Later Play')
+})
+
+test('drags a project to where it was dropped, in every window', async ({
+  window,
+  desktop,
+  home,
+}, testInfo) => {
+  const second = await desktop.openWindow(path.join(home, 'repos/bravo'))
+  await goToLongList(second)
+  await desktop.bringForward(window)
+  await goToLongList(window)
+
+  await dragRow(window, 'alpha', 'bravo')
+  await namesAre(window, 'bravo alpha Work charlie delta Hobby Later')
+  await dragRow(window, 'delta', 'charlie')
+  await namesAre(window, 'bravo alpha Work delta charlie Hobby Later')
+  await dragRow(window, 'alpha', 'Work')
+  await namesAre(window, 'bravo Work alpha delta charlie Hobby Later')
+  await dragRow(window, 'delta', 'space')
+  await namesAre(window, 'bravo delta Work alpha charlie Hobby Later')
+  await dragRow(window, 'bravo', 'Hobby')
+  await window.screenshot({ path: testInfo.outputPath('dragged.png') })
+
+  const rows = 'delta Work alpha charlie Hobby bravo echo foxtrot Later'
+  await namesAre(window, rows)
+  await namesAre(second, rows)
+  await goToRow(window)
+  await press(window, 'u')
+  await namesAre(
+    window,
+    'bravo delta Work alpha charlie Hobby echo foxtrot Later',
+  )
+})
+
+test('drags a group beside another, and never into it', async ({ window }) => {
+  await goToLongList(window)
+
+  await dragRow(window, 'Later', 'charlie')
+  await namesAre(window, 'alpha bravo Later Work charlie delta Hobby')
+  await dragRow(window, 'Hobby', 'alpha')
+  await namesAre(window, 'alpha bravo Hobby Later Work charlie delta')
+  await dragRow(window, 'Hobby', 'space')
+
+  await namesAre(window, 'alpha bravo Later Work charlie delta Hobby')
+})
+
+test.describe('on a list without this project', () => {
+  test.use({ situation: 'not-listed' })
+
+  test('drags nothing away from "Add this project", and saves no drop that moves nothing', async ({
+    window,
+    home,
+  }) => {
+    await goToLongList(window)
+
+    await dragRow(window, 'Add this project', 'bravo')
+    await dragRow(window, 'alpha', 'Add this project')
+    await dragRow(window, 'bravo', 'bravo')
+    await dragRow(window, 'bravo', 'space')
+    await dragRow(window, 'alpha', 'space')
+
+    const names = projectNames(window)
+    await expect(names).toHaveText(['Add this project', 'bravo', 'alpha'])
+    const saved = await readFile(path.join(home, 'lobby/list.json'), 'utf8')
+    expect(JSON.parse(saved).undo).toHaveLength(1)
+    await expect(window.locator('.notification-toast')).toHaveCount(0)
+  })
 })
