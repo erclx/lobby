@@ -20,15 +20,14 @@ import {
   pointProject,
   type ProjectList,
   projectName,
-  rememberLineUp,
   removeProject,
   setIcon,
   shortFolder,
-  undoChange,
 } from './projects'
 import { findProjects, searchFolder } from './search'
 import { ListError, NEWER_LIST, type Store } from './store'
 import type { TypedNumber } from './typed-number'
+import { rememberLineUp, undoChange } from './undo'
 import {
   clickOn,
   type ListView,
