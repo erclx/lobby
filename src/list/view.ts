@@ -27,6 +27,9 @@ const LIST = 'lobby.list'
 
 const TITLE = 'Lobby'
 
+/** Longer than VS Code takes from one step of drawing the rows to the next. */
+const SETTLED_MS = 300
+
 export interface ProjectRow {
   kind: 'project'
   /** What tells its row from the others, however often they are drawn again. */
@@ -81,6 +84,8 @@ export interface ListView extends vscode.Disposable {
   readonly selected: readonly Row[]
   /** Grows with every step of drawing the rows, when `selected` can miss some. */
   readonly draws: number
+  /** Whether nothing was drawn for a while, nor is about to be. */
+  readonly isSettled: boolean
   /**
    * Reads the list again, checks each folder, and draws the rows unless they
    * are the same. `rows` is at least as new as this call once it settles.
@@ -295,6 +300,7 @@ function drawAdd(row: AddRow): vscode.TreeItem {
 export function createListView(store: Store, switcher: Switcher): ListView {
   let rows: readonly Row[] = []
   let draws = 0
+  let lastDraw = -Infinity
   let counts: Counts = new Map()
   /** Why there are no numbers, when there are none. */
   let why: string | undefined
@@ -318,14 +324,14 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
       getChildren(row) {
-        draws += 1
+        noteDraw()
         if (!row) return [...rows]
         return row.kind === 'group' ? [...row.projects] : []
       },
       // VS Code asks for it before it can go to a row
       getParent: groupAround,
       getTreeItem(row) {
-        draws += 1
+        noteDraw()
         if (row.kind === 'add') return drawAdd(row)
         if (row.kind === 'project') {
           const waiting = counts.get(row.real) ?? 0
@@ -342,6 +348,17 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       },
     },
   })
+
+  function noteDraw(): void {
+    draws += 1
+    lastDraw = performance.now()
+  }
+
+  /** Has VS Code draw every row again, which it starts a moment later. */
+  function redraw(): void {
+    noteDraw()
+    changed.fire()
+  }
 
   /** Saves what a person did to a row itself, which shows without words. */
   async function change(rule: (list: ProjectList) => Answer): Promise<void> {
@@ -380,7 +397,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   async function fold(row: Row, isFolded: boolean): Promise<void> {
     if (row.kind !== 'group' || folds.isFolded(row.group) === isFolded) return
     const saving = folds.fold(row.group, isFolded)
-    changed.fire()
+    redraw()
     refreshed.fire()
     await saving
   }
@@ -435,7 +452,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       next.state,
     )
     // Drawing a row takes away the hover text it shows or is about to show
-    if (isNew || isRefolded) changed.fire()
+    if (isNew || isRefolded) redraw()
     refreshed.fire()
   }
 
@@ -474,15 +491,18 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     get draws() {
       return draws
     },
+    get isSettled() {
+      return performance.now() - lastDraw > SETTLED_MS
+    },
     refresh,
-    redraw: () => changed.fire(),
+    redraw,
     onDidRefresh: refreshed.event,
     showWaiting(next, reason) {
       const isNew = !isSame(counts, next)
       counts = next
       why = reason
       drawAround()
-      if (isNew) changed.fire()
+      if (isNew) redraw()
     },
     async focus() {
       await refresh()

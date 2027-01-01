@@ -20,6 +20,10 @@ function fakeList(...keys: readonly string[]) {
       draws += 1
       isDrawing = true
     },
+    /** Has VS Code draw the list again before it asked for any row. */
+    announceDrawing() {
+      isDrawing = true
+    },
     endDrawing() {
       rows = rows.map((row) => ({ ...row }))
       isDrawing = false
@@ -29,6 +33,7 @@ function fakeList(...keys: readonly string[]) {
       list.keyboard = rows[0]?.key
     },
     draws: () => draws,
+    isSettled: () => !isDrawing,
     selected: () =>
       isDrawing ? [] : rows.filter(({ key }) => selected.includes(key)),
     async toggle() {
@@ -96,19 +101,43 @@ describe('the row the keyboard is on', () => {
     expect(row?.key).toBe('bravo')
   })
 
+  it('is found when the rows are drawn later than they were asked to be', async () => {
+    const list = fakeList('alpha', 'bravo')
+    list.keyboard = 'bravo'
+    let toggles = 0
+    list.announceDrawing()
+    list.meanwhile = () => {
+      toggles += 1
+      // Longer than any number of tries without a pause would last
+      if (toggles === 20) list.endDrawing()
+    }
+
+    const row = await createKeyboardRow(list).ask()
+
+    expect(row?.key).toBe('bravo')
+  })
+
   it('is nothing when the list never stops drawing', async () => {
     const list = fakeList('alpha', 'bravo')
     list.meanwhile = list.startDrawing
 
-    expect(await createKeyboardRow(list).ask()).toBeUndefined()
+    const row = await createKeyboardRow(list, { patience: 50 }).ask()
+
+    expect(row).toBeUndefined()
   })
 
-  it('is nothing when the keyboard is on no row', async () => {
+  it('is nothing when the keyboard is on no row, after one look', async () => {
     const list = fakeList('alpha', 'bravo')
     list.select('alpha')
     list.keyboard = undefined
+    let toggles = 0
+    list.meanwhile = () => {
+      toggles += 1
+    }
 
     expect(await createKeyboardRow(list).ask()).toBeUndefined()
+    // To select and back, since more would only hold up the next key
+    expect(toggles).toBe(2)
   })
 
   it('is nothing when somebody clicks meanwhile', async () => {

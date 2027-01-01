@@ -1,3 +1,5 @@
+import { setTimeout as pause } from 'node:timers/promises'
+
 /** What tells one row from another, however often the list is drawn again. */
 interface Row {
   key: string
@@ -11,6 +13,8 @@ export interface Selectable<R extends Row> {
   toggle(): Promise<void>
   /** A number that grows with every step of drawing the rows again. */
   draws(): number
+  /** Whether the rows were left alone for a while, and none are on their way. */
+  isSettled(): boolean
 }
 
 export interface KeyboardRow<R extends Row> {
@@ -25,7 +29,10 @@ export interface KeyboardRow<R extends Row> {
   settled(): Promise<void>
 }
 
-const TRIES = 5
+/** How long a key waits for the rows to be drawn, before it does nothing. */
+const PATIENCE_MS = 2_000
+
+const PAUSE_MS = 10
 
 function difference<R extends Row>(
   some: readonly R[],
@@ -41,10 +48,12 @@ function changed<R extends Row>(before: readonly R[], after: readonly R[]) {
 
 /**
  * Finds the row the keyboard is on, by toggling its selection and back. A row
- * reads as not selected while it is drawn, so such an answer is asked for again.
+ * reads as not selected from the moment it is to be drawn again until it was,
+ * so an answer from that time is asked for again.
  */
 export function createKeyboardRow<R extends Row>(
   list: Selectable<R>,
+  { patience = PATIENCE_MS }: { patience?: number } = {},
 ): KeyboardRow<R> {
   let last: Promise<void> = Promise.resolve()
 
@@ -61,11 +70,14 @@ export function createKeyboardRow<R extends Row>(
 
   return {
     async ask() {
-      for (let tries = 0; tries < TRIES; tries += 1) {
+      const end = performance.now() + patience
+      do {
+        const wasSettled = list.isSettled()
         const draws = list.draws()
         const row = await askOnce()
-        if (list.draws() === draws) return row
-      }
+        if (list.draws() === draws && (row || wasSettled)) return row
+        await pause(PAUSE_MS)
+      } while (performance.now() < end)
       return undefined
     },
 
