@@ -163,7 +163,8 @@ function drawProject(
   // Most rows a person looks for are open, so those stay quiet
   const state = word === 'open' ? [] : [word]
   item.id = folder
-  item.resourceUri = rowAddress(real)
+  // VS Code soon redraws a row that has one, and its hover text is lost
+  if (waiting > 0) item.resourceUri = rowAddress(real)
   item.description = [...state, ...(where ? [where] : [])].join(', ')
   item.tooltip = [
     projectName(folder),
