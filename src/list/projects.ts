@@ -11,6 +11,16 @@ export interface Project {
   readonly path: string
   /** An `Icon`, or whatever a newer Lobby saved in its place. */
   readonly icon?: unknown
+  /** The `id` of its group. One that is not there counts as none. */
+  readonly group?: unknown
+  readonly [field: string]: unknown
+}
+
+/** A named part of the list that folds. */
+export interface Group {
+  readonly id: string
+  readonly name: string
+  readonly isFolded: boolean
   readonly [field: string]: unknown
 }
 
@@ -18,6 +28,8 @@ export interface Project {
 export interface ProjectList {
   readonly version: number
   readonly projects: readonly Project[]
+  /** Each `Group` in its order, or whatever else somebody wrote there. */
+  readonly groups?: unknown
   /** The last changes, newest last. A newer Lobby can add kinds of its own. */
   readonly undo: readonly unknown[]
   readonly [field: string]: unknown
@@ -102,17 +114,9 @@ export function isListed(
   return projects.some((project) => real(project.path) === wanted)
 }
 
-/** The list with one change made, and the way back from it. */
-export function remember(
-  list: ProjectList,
-  projects: readonly Project[],
-  change: Change,
-): ProjectList {
-  return {
-    ...list,
-    projects,
-    undo: [...list.undo, change].slice(-UNDO_LIMIT),
-  }
+/** A changed list that also holds the way back. */
+export function remember(list: ProjectList, change: Change): ProjectList {
+  return { ...list, undo: [...list.undo, change].slice(-UNDO_LIMIT) }
 }
 
 export function addProject(
@@ -126,11 +130,10 @@ export function addProject(
     return { list, says: `${name} is already on the list.` }
   }
   return {
-    list: remember(list, [...list.projects, { path: folder }], {
-      id,
-      did: 'add',
-      path: folder,
-    }),
+    list: remember(
+      { ...list, projects: [...list.projects, { path: folder }] },
+      { id, did: 'add', path: folder },
+    ),
     says: `${name} is on the list.`,
   }
 }
@@ -150,6 +153,14 @@ export function findProject(
   )
 }
 
+/** The paths above a project, which find its place again after others moved. */
+export function pathsAbove(
+  { projects }: ProjectList,
+  project: Project,
+): string[] {
+  return projects.slice(0, projects.indexOf(project)).map(({ path }) => path)
+}
+
 export function removeProject(
   list: ProjectList,
   folder: string,
@@ -162,16 +173,11 @@ export function removeProject(
   }
   return {
     list: remember(
-      list,
-      list.projects.filter(({ path }) => path !== project.path),
       {
-        id,
-        did: 'remove',
-        project,
-        above: list.projects
-          .slice(0, list.projects.indexOf(project))
-          .map(({ path }) => path),
+        ...list,
+        projects: list.projects.filter(({ path }) => path !== project.path),
       },
+      { id, did: 'remove', project, above: pathsAbove(list, project) },
     ),
     says: `${projectName(project.path)} is off the list. Its files are untouched.`,
   }
@@ -214,12 +220,10 @@ export function pointProject(
   const refusal = refuseFolder(list, from, to, real)
   if (refusal) return { list, says: refusal }
   return {
-    list: remember(list, movePath(list.projects, from, to), {
-      id,
-      did: 'find',
-      from,
-      to,
-    }),
+    list: remember(
+      { ...list, projects: movePath(list.projects, from, to) },
+      { id, did: 'find', from, to },
+    ),
     says: `Found the folder of ${projectName(to)}.`,
   }
 }
@@ -256,12 +260,15 @@ export function setIcon(
     return { list, says: `${name} already has ${which}.` }
   }
   return {
-    list: remember(list, withIcon(list.projects, folder, icon), {
-      id,
-      did: 'icon',
-      path: folder,
-      ...(before !== undefined && { before }),
-    }),
+    list: remember(
+      { ...list, projects: withIcon(list.projects, folder, icon) },
+      {
+        id,
+        did: 'icon',
+        path: folder,
+        ...(before !== undefined && { before }),
+      },
+    ),
     says: `Changed the icon of ${name}.`,
   }
 }

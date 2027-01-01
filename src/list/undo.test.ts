@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  arrange,
+  foldGroup,
+  makeGroup,
+  moveGroup,
+  moveProject,
+  renameGroup,
+  ungroup,
+} from './groups'
+import {
   addProject,
   NEW_LIST,
   pointProject,
@@ -241,5 +250,241 @@ describe('undoing a line-up', () => {
 
     expect(undone.windows).toBeUndefined()
     expect(undone.list).toBe(list)
+  })
+})
+
+describe('undoing an order or a group', () => {
+  const ECHO = '/made-up/echo'
+  /** Alpha and bravo in no group, charlie and delta in Work, echo in Hobby. */
+  const LIST: ProjectList = {
+    ...NEW_LIST,
+    projects: [
+      { path: ALPHA },
+      { path: BRAVO },
+      { path: CHARLIE, group: 'w' },
+      { path: DELTA, group: 'w' },
+      { path: ECHO, group: 'h' },
+    ],
+    groups: [
+      { id: 'w', name: 'Work', isFolded: false },
+      { id: 'h', name: 'Hobby', isFolded: false },
+    ],
+  }
+  const START = [
+    'alpha',
+    'bravo',
+    'Work:',
+    'charlie',
+    'delta',
+    'Hobby:',
+    'echo',
+  ]
+
+  /** The rows by name, with a group's own marked by a colon. */
+  function rowsOf(list: ProjectList): string[] {
+    const { loose, groups } = arrange(list)
+    const names = (projects: typeof loose) =>
+      projects.map(({ path }) => path.replace('/made-up/', ''))
+    return [
+      ...names(loose),
+      ...groups.flatMap(({ group, projects }) => [
+        `${group.name}:`,
+        ...names(projects),
+      ]),
+    ]
+  }
+
+  it.each([
+    ['moving alpha', moveProject(LIST, ALPHA, { by: 3 }, 'one')],
+    [
+      'moving charlie',
+      moveProject(LIST, CHARLIE, { group: 'h', place: 'end' }, 'one'),
+    ],
+    ['moving echo', moveProject(LIST, ECHO, { onto: ALPHA }, 'one')],
+    ['making the group Play', makeGroup(LIST, 'Play', 'one')],
+    ['making the group Play', makeGroup(LIST, 'Play', 'one', DELTA)],
+    ['renaming Work', renameGroup(LIST, 'w', 'Play', 'one')],
+    ['moving the group Work', moveGroup(LIST, 'w', { by: 1 }, 'one')],
+    ['ungrouping Work', ungroup(LIST, 'w', 'one')],
+  ])('takes back %s', (what, changed) => {
+    expect(rowsOf(changed.list)).not.toEqual(START)
+
+    const { list, says } = undoChange(changed.list, asIs)
+
+    expect(rowsOf(list)).toEqual(START)
+    expect(list.undo).toEqual([])
+    expect(says).toBe(`Undid ${what}.`)
+  })
+
+  it('moves a project back under what was above it, whatever else moved', () => {
+    const moved = moveProject(LIST, DELTA, { onto: ALPHA }, 'one').list
+    const more = moveProject(
+      moved,
+      CHARLIE,
+      { group: 'h', place: 'top' },
+      'two',
+    )
+    const added = moveProject(
+      more.list,
+      BRAVO,
+      { group: 'w', place: 'top' },
+      'x',
+    )
+
+    const { list } = undoChange(added.list, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual([
+      'alpha',
+      'Work:',
+      'bravo',
+      'delta',
+      'Hobby:',
+      'charlie',
+      'echo',
+    ])
+  })
+
+  it('moves nothing when the project is off the list', () => {
+    const moved = moveProject(LIST, DELTA, { onto: ALPHA }, 'one').list
+    const off = removeProject(moved, DELTA, 'two', asIs).list
+
+    const { list, says } = undoChange(off, asIs, 'one')
+
+    expect(list.projects).toEqual(off.projects)
+    expect(says).toBe('The list has no project at /made-up/delta.')
+  })
+
+  it('brings a project taken off back into its group', () => {
+    const off = removeProject(LIST, CHARLIE, 'one', asIs).list
+
+    expect(rowsOf(undoChange(off, asIs).list)).toEqual(START)
+  })
+
+  it('brings a project taken off back in no group once that is gone', () => {
+    const off = removeProject(LIST, DELTA, 'one', asIs).list
+    const gone = ungroup(off, 'w', 'two').list
+
+    const { list } = undoChange(gone, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual([
+      'alpha',
+      'bravo',
+      'charlie',
+      'delta',
+      'Hobby:',
+      'echo',
+    ])
+    expect(list.projects).toContainEqual({ path: DELTA })
+  })
+
+  it('keeps what joined a new group since, in no group', () => {
+    const made = makeGroup(LIST, 'Play', 'one', DELTA).list
+    const joined = moveProject(
+      made,
+      ECHO,
+      { group: 'one', place: 'end' },
+      'two',
+    )
+
+    const { list } = undoChange(joined.list, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual([
+      'alpha',
+      'bravo',
+      'echo',
+      'Work:',
+      'charlie',
+      'delta',
+      'Hobby:',
+    ])
+  })
+
+  it('leaves a project where it went since its new group was made', () => {
+    const made = makeGroup(LIST, 'Play', 'one', DELTA).list
+    const left = moveProject(made, DELTA, { group: 'h', place: 'end' }, 'two')
+
+    const { list } = undoChange(left.list, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual([
+      'alpha',
+      'bravo',
+      'Work:',
+      'charlie',
+      'Hobby:',
+      'echo',
+      'delta',
+    ])
+  })
+
+  it('takes only what is in no group back into a removed one', () => {
+    const gone = ungroup(LIST, 'w', 'one').list
+    const moved = moveProject(
+      gone,
+      CHARLIE,
+      { group: 'h', place: 'top' },
+      'two',
+    )
+
+    const { list } = undoChange(moved.list, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual([
+      'alpha',
+      'bravo',
+      'Work:',
+      'delta',
+      'Hobby:',
+      'charlie',
+      'echo',
+    ])
+  })
+
+  it.each([
+    ['a rename', renameGroup(LIST, 'w', 'Play', 'one').list],
+    ['a removal', ungroup(LIST, 'w', 'one').list],
+  ])('refuses %s when its name is taken by now', (_name, changed) => {
+    const taken = makeGroup(changed, 'work', 'two').list
+
+    const { list, says } = undoChange(taken, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual(rowsOf(taken))
+    expect(says).toBe('There is already a group called work.')
+  })
+
+  it.each([
+    ['rename', renameGroup(LIST, 'w', 'Play', 'one').list],
+    ['move', moveGroup(LIST, 'w', { by: 1 }, 'one').list],
+  ])('says a group is gone rather than undo its %s', (_name, changed) => {
+    const gone = ungroup(changed, 'w', 'two').list
+
+    const { list, says } = undoChange(gone, asIs, 'one')
+
+    expect(rowsOf(list)).toEqual(rowsOf(gone))
+    expect(says).toBe('That group is no longer on the list.')
+  })
+
+  it('never folds a group, nor unfolds one', () => {
+    const changed = renameGroup(LIST, 'w', 'Play', 'one').list
+    const folded = foldGroup(changed, 'w', true)
+    const removed = ungroup(folded, 'w', 'two').list
+
+    const undone = undoChange(folded, asIs).list
+    const back = undoChange(removed, asIs).list
+
+    expect(undone.groups).toMatchObject([{ isFolded: true }, {}])
+    // Its projects were in sight, so a folded one would hide them
+    expect(back.groups).toMatchObject([{ isFolded: false }, {}])
+  })
+
+  it.each([
+    { did: 'move', path: ALPHA },
+    { did: 'group' },
+    { did: 'group', group: 'w', took: { path: ALPHA } },
+    { did: 'rename', group: 'w' },
+    { did: 'move-group', group: 'w' },
+    { did: 'ungroup', group: 'w', above: [], projects: [] },
+  ])('leaves an entry it cannot read, being %o', (entry) => {
+    const list = { ...LIST, undo: [{ id: 'one', ...entry }] }
+
+    expect(undoChange(list, asIs).list).toBe(list)
   })
 })
