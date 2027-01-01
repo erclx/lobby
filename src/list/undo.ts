@@ -154,6 +154,10 @@ function regroup(
   change: Extract<Change, { did: 'ungroup' }>,
 ): Answer {
   const { group, above, projects } = change
+  if (findGroup(list, group.id)) {
+    const says = `The list file has another group with the id of ${group.name}.`
+    return { list, says }
+  }
   const refusal = refuseName(list, group.name)
   if (refusal) return { list, says: refusal }
   const back = putGroupBack(list, { ...group, isFolded: false }, above)

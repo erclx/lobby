@@ -425,6 +425,17 @@ describe('undoing an order or a group', () => {
     expect(undoChange(gone, asIs).list.groups).toEqual(before.groups)
   })
 
+  it('brings no group back over another with its id', () => {
+    const twin = { id: 'w', name: 'Wood', isFolded: false }
+    const before = { ...LIST, groups: [...groupsOf(LIST), twin] }
+    const gone = ungroup(before, 'w', 'one').list
+
+    const { list, says } = undoChange(gone, asIs)
+
+    expect(groupsOf(list).map(({ name }) => name)).toEqual(['Hobby', 'Wood'])
+    expect(says).toBe('The list file has another group with the id of Work.')
+  })
+
   it('takes only what is in no group back into a removed one', () => {
     const gone = ungroup(LIST, 'w', 'one').list
     const moved = moveProject(

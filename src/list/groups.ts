@@ -36,18 +36,23 @@ type Line = { readonly project: Project } | { readonly group: Group }
 
 const GONE = 'That group is no longer on the list.'
 
-/** Every entry the file holds, with the group it is when it can be read as one. */
-function entriesOf({
-  groups,
-}: ProjectList): { entry: unknown; group?: Group }[] {
+/** One entry among the groups in the file, whatever somebody wrote there. */
+interface Entry {
+  readonly entry: unknown
+  /** Missing when it cannot be read as a group. */
+  readonly group?: Group
+  /** Set when an entry before it has the same id, since rows cannot share one. */
+  readonly isTwin?: boolean
+}
+
+function entriesOf({ groups }: ProjectList): Entry[] {
   const entries: readonly unknown[] = Array.isArray(groups) ? groups : []
   const known = new Set<string>()
   return entries.map((entry) => {
     if (!isRecord(entry)) return { entry }
     const { id, name, isFolded } = entry
     if (typeof id !== 'string' || typeof name !== 'string') return { entry }
-    // Two rows cannot share an id, so the second is as good as unreadable
-    if (known.has(id)) return { entry }
+    if (known.has(id)) return { entry, isTwin: true }
     known.add(id)
     return {
       entry,
@@ -61,16 +66,24 @@ export function groupsOf(list: ProjectList): Group[] {
   return entriesOf(list).flatMap(({ group }) => group ?? [])
 }
 
-/** The list with other groups. What cannot be read keeps its place in the file. */
+/**
+ * The list with other groups. An entry that cannot be read keeps its place, and
+ * a twin goes last, or it would be read in place of the group it shadows.
+ */
 export function withGroups(
   list: ProjectList,
   next: readonly Group[],
 ): ProjectList {
+  const entries = entriesOf(list)
   const left = [...next]
-  const groups = entriesOf(list).flatMap(({ entry, group }) =>
-    group ? left.splice(0, 1) : [entry],
-  )
-  return { ...list, groups: [...groups, ...left] }
+  const groups = entries
+    .filter(({ isTwin }) => !isTwin)
+    .flatMap(({ entry, group }) => (group ? left.splice(0, 1) : [entry]))
+  const twins = entries.filter(({ isTwin }) => isTwin)
+  return {
+    ...list,
+    groups: [...groups, ...left, ...twins.map(({ entry }) => entry)],
+  }
 }
 
 export function findGroup(list: ProjectList, id: unknown): Group | undefined {

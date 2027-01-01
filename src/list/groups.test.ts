@@ -459,6 +459,16 @@ describe('an entry among the groups that nobody can read', () => {
     expect(changed.groups).toEqual(groups)
     expect(changed.projects).toContainEqual({ path: at('bravo'), group: 'b' })
   })
+
+  it('never takes the place of the first group with its id', () => {
+    const twin = { ...WORK_GROUP, name: 'Wood' }
+    const twins = { ...list, groups: [WORK_GROUP, twin, PLAY_GROUP] }
+
+    const moved = moveGroup(twins, 'w', { by: 1 }, 'one').list
+
+    expect(rowsOf(moved)).toEqual(['alpha', 'bravo', '-Play', '-Work'])
+    expect(moved.groups).toEqual([PLAY_GROUP, WORK_GROUP, twin])
+  })
 })
 
 describe('folding a group', () => {
