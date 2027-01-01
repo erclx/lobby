@@ -47,24 +47,42 @@ Type a number first to go further. `5j` goes down five rows, as `5` and the down
 
 Each of these acts on the row the keyboard is on, never on the one you clicked last.
 
-| Key              | Does                                               |
-| ---------------- | -------------------------------------------------- |
-| `Enter` or `l`   | Goes to the project, or opens it when it is closed |
-| `3` and `Enter`  | Goes to the project on the third row               |
-| `dd` or `Delete` | Takes the project off the list                     |
-| `i`              | Changes its icon                                   |
+| Key              | Does                                                |
+| ---------------- | --------------------------------------------------- |
+| `Enter` or `l`   | Goes to the project, or opens it when it is closed  |
+| `3` and `Enter`  | Goes to the project on the third row                |
+| `J` and `K`      | Moves it down and up, as `Alt+Down` and `Alt+Up` do |
+| `m`              | Moves it to a group you pick                        |
+| `dd` or `Delete` | Takes the project off the list                      |
+| `i`              | Changes its icon                                    |
 
-A number before `dd` changes nothing, so `3dd` takes off one project.
+`3J` moves a project down three rows, and past the last one it goes into the group below. A number before `dd` changes nothing, so `3dd` takes off one project.
 
 These act on the list as a whole:
 
 | Key | Does                                            |
 | --- | ----------------------------------------------- |
-| `n` | Adds a project                                  |
+| `n` | Adds a project or a group                       |
+| `N` | Makes a [group](groups.md)                      |
 | `u` | Undoes the last change                          |
 | `=` | [Lines up your windows](windows.md), on Windows |
 
 `Shift+F10` opens the right-click menu of the row, which is VS Code's own key. A Mac has no such key, so use the mouse there.
+
+### Working with groups
+
+These act on the group the keyboard is on.
+
+| Key         | Does                                                 |
+| ----------- | ---------------------------------------------------- |
+| `h`         | Folds it, and from a project goes to its group first |
+| `l`         | Unfolds it, and from an open group goes into it      |
+| `o`         | Folds or unfolds it, as `Enter` and a click do       |
+| `J` and `K` | Moves it past the next group or the one before it    |
+| `r`         | Renames it                                           |
+| `dd`        | Removes it, and keeps its projects                   |
+
+`Alt+L` goes to the group when the project you are in is folded away.
 
 ## Change a shortcut
 

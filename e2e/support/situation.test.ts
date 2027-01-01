@@ -13,6 +13,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import tasks from '../../.vscode/tasks.json'
+import { arrange } from '../../src/list/groups'
 import { createStore, listFolder } from '../../src/list/store'
 import {
   answerAsClaude,
@@ -90,6 +91,27 @@ describe('situation', () => {
     expect(await readdir(path.join(home, 'pictures'))).toEqual([
       'moon.svg',
       'sun.svg',
+    ])
+  })
+
+  it('puts projects in groups, with one folded and one empty', async () => {
+    const { env } = await buildSituation('groups', home)
+
+    const { loose, groups } = arrange(
+      (await createStore(env.LOBBY_HOME).read()).list,
+    )
+
+    expect(loose).toHaveLength(2)
+    expect(
+      groups.map(({ group, projects }) => [
+        group.name,
+        group.isFolded,
+        projects.length,
+      ]),
+    ).toEqual([
+      ['Work', false, 2],
+      ['Hobby', true, 2],
+      ['Later', false, 0],
     ])
   })
 

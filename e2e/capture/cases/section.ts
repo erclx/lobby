@@ -7,6 +7,7 @@ export const SECTION_CASES: readonly CaptureCase[] = [
   {
     name: 'folded',
     situation: 'empty',
+    isFirstStart: true,
     arrange: async (window) => {
       await expect(lobbySection(window)).toBeVisible()
     },

@@ -93,6 +93,15 @@ export function totalOf(counts: Counts): number {
   return [...counts.values()].reduce((sum, count) => sum + count, 0)
 }
 
+/** How many sessions wait in some of the projects, each folder counted once. */
+export function waitingIn(
+  counts: Counts,
+  rows: readonly { readonly real: string }[],
+): number {
+  const reals = new Set(rows.map(({ real }) => real))
+  return [...reals].reduce((sum, real) => sum + (counts.get(real) ?? 0), 0)
+}
+
 export function isSame(a: Counts, b: Counts): boolean {
   return (
     a.size === b.size && [...a].every(([real, count]) => b.get(real) === count)

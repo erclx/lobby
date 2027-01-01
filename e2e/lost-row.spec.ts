@@ -6,6 +6,8 @@ import type { Locator, Page } from '@playwright/test'
 import { answerFolders } from '../src/windows/roster'
 import { listenAsWindow, windowsFolder } from '../src/windows/socket'
 import {
+  expectNumber,
+  goToLongList,
   goToRow,
   inputBox,
   keyboardRow,
@@ -107,6 +109,34 @@ for (const [name, project, find] of [
     expect(desktop.app.windows()).toHaveLength(1)
   })
 }
+
+test.describe('on a list with groups', () => {
+  test.use({ situation: 'groups' })
+
+  for (const [name, row, find] of [
+    ['Put it higher on the list', 'bravo', menuEntry],
+    ['Move to a group', 'bravo', menuEntry],
+    ['Put it lower on the list', 'Work', menuEntry],
+    ['Rename the group', 'Work', icon],
+    ['Ungroup and keep the projects', 'Work', icon],
+  ] as const) {
+    test(`a click on ${name} without its row, ${row}, does nothing and says so`, async ({
+      window,
+      home,
+    }) => {
+      await goToLongList(window)
+      await expectNumber(window, 'Hobby', '3')
+      const names = await projectNames(window).allTextContents()
+      const target = await find(projectRow(window, row), name)
+
+      await clickWithoutRow(window, home, target)
+
+      await expect(message(window, 'that click did nothing')).toBeVisible()
+      await expect(inputBox(window)).toBeHidden()
+      await expect(projectNames(window)).toHaveText(names)
+    })
+  }
+})
 
 test('the Command Palette means the project in front, whatever row has the keyboard', async ({
   window,

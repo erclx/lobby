@@ -108,7 +108,7 @@ async function main(): Promise<void> {
       path.join(machine, 'settings.json'),
       JSON.stringify(QUIET_SETTINGS),
     ),
-    cp('scripts/dev/close-panel', path.join(extensions, 'close-panel'), {
+    cp('scripts/dev/tidy-page', path.join(extensions, 'tidy-page'), {
       recursive: true,
     }),
   ])

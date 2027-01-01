@@ -15,7 +15,7 @@ It takes the name of a situation, such as `bun run dev empty`, and shares the si
 
 ### `scripts/dev/`
 
-Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. A film needs a fresh server and 9 seconds to load, since a slow page draws an empty panel until the helper in `close-panel/` closes it.
+Holds the parts of the command, which starts Microsoft's server with a random key and an opening page that forwards to it. The page has no banner or Welcome tab, so a film shows Lobby. It needs a fresh server and 9 seconds, since `tidy-page/` closes a stray panel, puts Lobby on top of the Explorer, and loads the page again.
 
 - The opening page starts at port 8420 and takes the next free one, so each worktree can serve its own
 - A link points at the opening page, which holds the key, so the key never reaches a pull request

@@ -61,16 +61,101 @@ export async function goToRow(window: Page): Promise<void> {
   await expect(keyboardRow(window)).toBeVisible()
 }
 
-/** One project's row, by the name of its folder. */
+/**
+ * Goes to a list with more rows than fit, and folds the files above it. VS Code
+ * draws no row that is out of sight, and a list that scrolls moves a drop.
+ */
+export async function goToLongList(window: Page): Promise<void> {
+  await goToRow(window)
+  await window.getByRole('button', { name: /^Explorer Section/ }).click()
+  let last: number | undefined
+  // The sections slide to their new places, and a drag would miss its row
+  await expect(async () => {
+    const before = last
+    last = (await lobbySection(window).boundingBox())?.y
+    expect(last).toBe(before)
+  }).toPass({ timeout: 10_000, intervals: [200] })
+  await goToRow(window)
+}
+
+/** The row of a project, by the name of its folder, or of a group by its own. */
 export function projectRow(window: Page, name: string): Locator {
   return lobbySection(window).getByRole('treeitem', {
-    name: new RegExp(`^${name},`),
+    name: new RegExp(`^${name}(,|$)`),
   })
+}
+
+/**
+ * Right-clicks a row and picks an entry. VS Code ignores a click in the moment
+ * a menu opens, and leaves it open.
+ */
+export async function chooseInMenu(
+  window: Page,
+  row: string,
+  entry: string,
+): Promise<void> {
+  await projectRow(window, row).click({ button: 'right' })
+  const item = window.getByRole('menuitem', { name: entry })
+  await expect(async () => {
+    await item.click({ timeout: 1_000 })
+    await expect(item).toBeHidden({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
+}
+
+/** Drags a row onto another, or onto the empty space below the list. */
+export async function dragRow(
+  window: Page,
+  name: string,
+  onto: string | 'space',
+): Promise<void> {
+  const centerOf = async (target: Locator) => {
+    const box = await target.boundingBox()
+    if (!box) throw new Error('Nothing to drag there')
+    return { x: box.x + 60, y: box.y + box.height / 2 }
+  }
+  const from = await centerOf(projectRow(window, name))
+  const below = await lobbySection(window).boundingBox()
+  if (!below) throw new Error('The section is out of sight')
+  const to =
+    onto === 'space'
+      ? { x: below.x + 60, y: below.y + below.height - 12 }
+      : await centerOf(projectRow(window, onto))
+  await window.mouse.move(from.x, from.y)
+  await window.mouse.down()
+  // VS Code starts a drag after a few pixels, and takes the row last crossed
+  await window.mouse.move(from.x + 8, from.y + 4, { steps: 4 })
+  await window.mouse.move(to.x, to.y, { steps: 10 })
+  // A group lights up together with everything in it
+  await expect(
+    lobbySection(window).locator('.drop-target').first(),
+  ).toBeAttached()
+  await window.mouse.up()
 }
 
 /** The row the keyboard is on. */
 export function keyboardRow(window: Page): Locator {
   return lobbySection(window).locator('.monaco-list:focus .focused')
+}
+
+/**
+ * Presses keys one after another, with Shift for a capital or a question mark.
+ * Playwright types those without it, and VS Code then sees another key.
+ */
+export async function press(window: Page, keys: string): Promise<void> {
+  for (const key of keys) {
+    const shifted = key === '?' ? 'Slash' : key
+    await window.keyboard.press(/[A-Z?]/.test(key) ? `Shift+${shifted}` : key)
+  }
+}
+
+/** Presses keys, and waits for the row they lead to. */
+export async function pressTo(
+  window: Page,
+  keys: string,
+  name: string,
+): Promise<void> {
+  await press(window, keys)
+  await expect(keyboardRow(window)).toContainText(name)
 }
 
 /** Opens a closed project, and closes its window before Lobby runs in it. */
@@ -82,7 +167,7 @@ export async function openAndLose(window: Page, name: string): Promise<void> {
   await page.close()
 }
 
-/** The names on the list from top to bottom, whatever else each row says. */
+/** The names in sight from top to bottom, groups too, whatever else each row says. */
 export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')
 }

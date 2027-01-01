@@ -21,7 +21,7 @@ Holds the specs, one per part of the product.
 
 Holds the screenshot script and its cases. A test says whether something works, and a picture shows whether it looks right. `bun run screenshot` brings a window to each case's state and takes the side bar in dark and light.
 
-Each part of the product has its own file under `cases/`, listed in `screenshot.ts`. A change that adds a state adds its case, which names the situation it starts from.
+Each part of the product has its own file under `cases/`, listed in `screenshot.ts`. A change that adds a state adds its case, which names the situation it starts from. Lobby is on top of the Explorer in each, but for the one a new user finds.
 
 ### `e2e/evidence/`
 
@@ -29,7 +29,7 @@ Holds the pictures `bun run screenshot` writes, named `<part>/<case>--<theme>.pn
 
 ### `e2e/support/`
 
-Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, whether the Vim extension is there, and a file to start in with `test.use`.
+Holds what every way of opening Lobby shares, the localhost page included. A spec takes its window from `window.ts`, which can open a second one, and sets the theme, the situation, whether VS Code trusts the folder, whether the Vim extension is there, whether Lobby is on top of the Explorer, and a file to start in with `test.use`.
 
 - `vscode.ts` pins the versions of VS Code and the Vim extension, so a new release never breaks a run by surprise
 - `window.ts` sets `USERPROFILE` to the made-up home, since Windows ignores `HOME`, and takes that folder by its true name, since Windows can give a short one such as `RUNNER~1`

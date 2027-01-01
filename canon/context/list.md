@@ -7,7 +7,7 @@ description: The list file every window shares, how a save takes the lock, LOBBY
 
 ## Overview
 
-Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. What a row or a section can do is in `canon/context/extension.md`, where `here` and `closed` come from in `canon/context/windows.md`, and the keys in `canon/context/keys.md`.
+Owns the list of projects, from the file it is saved in to the rows in the Explorer. The rules and the file know nothing of VS Code, so any program can use them. The order and the groups are in `canon/context/groups.md`, the keys in `canon/context/keys.md`, and the words on a row in `canon/context/windows.md`.
 
 The list sits in `~/.config/lobby/list.json`, or under `XDG_CONFIG_HOME` when that is set. `LOBBY_HOME` names another folder and wins over both, which is how a test copy stays away from the real list. Windows and WSL on one machine have a home folder each, so each keeps its own list.
 
@@ -19,7 +19,7 @@ Holds the rules, the file, the search, and the parts VS Code draws. A rule is a 
 
 - A save takes the lock, reads the file again, runs one rule, and swaps the file in one step, so no save builds on an old copy
 - Fields and kinds of undo a Lobby does not know stay in the file. A higher `version` makes the list read-only, so raise it only when an older Lobby would do damage.
-- Undo sits in the file with the last 20 changes, and works on the list as it is now, so what another window did since stays
+- Undo sits in the file with the last 20 changes, and works on the list as it is now, so what another window did since stays. `undo.ts` knows every kind of change, so a new one goes there.
 - The first run is the one that makes the file, so deleting the file brings the welcome back
 
 ### `src/list/watch.ts`

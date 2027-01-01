@@ -5,9 +5,6 @@ description: What each row says, and how to add, reorder, open, close, and remov
 
 # Projects
 
-> [!NOTE]
-> Lobby has no release yet. The parts below that are one line long get written with the features they cover.
-
 ## What a row says
 
 A word beside the name says where the project stands.
@@ -51,7 +48,12 @@ Any other window closes right away. Lobby stays quiet about these on purpose:
 
 ## Change the order
 
-Dragging, and the keys that do the same.
+Your list keeps the order you give it, in every window. Drag a project onto another one and it takes that place. Drop it on the empty space below the list, and it goes to the end of the projects that are in no [group](groups.md).
+
+- On the list, `J` moves the project down and `K` moves it up, as `Alt+Down` and `Alt+Up` do
+- Without a key, right-click the project and pick **Put it higher on the list** or **Put it lower on the list**
+
+`u` or **Lobby: Undo** takes back a move.
 
 ## Change an icon
 

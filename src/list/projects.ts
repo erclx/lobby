@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
-import { isPutBack, type PutBack } from '../windows/spot'
+import type { PutBack } from '../windows/spot'
 import type { Icon } from './icon'
+import type { Change } from './undo'
 
 /** One project. Fields a newer Lobby saved stay in it untouched. */
 export interface Project {
@@ -10,6 +11,16 @@ export interface Project {
   readonly path: string
   /** An `Icon`, or whatever a newer Lobby saved in its place. */
   readonly icon?: unknown
+  /** The `id` of its group. One that is not there counts as none. */
+  readonly group?: unknown
+  readonly [field: string]: unknown
+}
+
+/** A named part of the list that folds. */
+export interface Group {
+  readonly id: string
+  readonly name: string
+  readonly isFolded: boolean
   readonly [field: string]: unknown
 }
 
@@ -17,6 +28,8 @@ export interface Project {
 export interface ProjectList {
   readonly version: number
   readonly projects: readonly Project[]
+  /** Each `Group` in its order, or whatever else somebody wrote there. */
+  readonly groups?: unknown
   /** The last changes, newest last. A newer Lobby can add kinds of its own. */
   readonly undo: readonly unknown[]
   readonly [field: string]: unknown
@@ -33,13 +46,6 @@ export interface Answer {
 /** Follows links, so one folder with two names counts once. */
 export type RealFolder = (folder: string) => string
 
-type Change =
-  | { id: string; did: 'add'; path: string }
-  | { id: string; did: 'remove'; project: Project; above: readonly string[] }
-  | { id: string; did: 'find'; from: string; to: string }
-  | { id: string; did: 'icon'; path: string; before?: unknown }
-  | { id: string; did: 'line-up'; windows: readonly PutBack[] }
-
 /** The newest list file this Lobby can write. */
 export const LIST_VERSION = 1
 
@@ -51,7 +57,7 @@ export const NEW_LIST: ProjectList = {
 
 const UNDO_LIMIT = 20
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -71,24 +77,6 @@ export function isProjectList(value: unknown): value is ProjectList {
     Array.isArray(value.projects) &&
     value.projects.every(isProject) &&
     Array.isArray(value.undo)
-  )
-}
-
-function isChange(value: unknown): value is Change {
-  if (!isRecord(value) || typeof value.id !== 'string') return false
-  if (value.did === 'add' || value.did === 'icon') {
-    return typeof value.path === 'string'
-  }
-  if (value.did === 'remove') {
-    return isProject(value.project) && Array.isArray(value.above)
-  }
-  if (value.did === 'line-up') {
-    return Array.isArray(value.windows) && value.windows.every(isPutBack)
-  }
-  return (
-    value.did === 'find' &&
-    typeof value.from === 'string' &&
-    typeof value.to === 'string'
   )
 }
 
@@ -126,16 +114,9 @@ export function isListed(
   return projects.some((project) => real(project.path) === wanted)
 }
 
-function remember(
-  list: ProjectList,
-  projects: readonly Project[],
-  change: Change,
-): ProjectList {
-  return {
-    ...list,
-    projects,
-    undo: [...list.undo, change].slice(-UNDO_LIMIT),
-  }
+/** A changed list that also holds the way back. */
+export function remember(list: ProjectList, change: Change): ProjectList {
+  return { ...list, undo: [...list.undo, change].slice(-UNDO_LIMIT) }
 }
 
 export function addProject(
@@ -149,11 +130,10 @@ export function addProject(
     return { list, says: `${name} is already on the list.` }
   }
   return {
-    list: remember(list, [...list.projects, { path: folder }], {
-      id,
-      did: 'add',
-      path: folder,
-    }),
+    list: remember(
+      { ...list, projects: [...list.projects, { path: folder }] },
+      { id, did: 'add', path: folder },
+    ),
     says: `${name} is on the list.`,
   }
 }
@@ -173,6 +153,14 @@ export function findProject(
   )
 }
 
+/** The paths above a project, which find its place again after others moved. */
+export function pathsAbove(
+  { projects }: ProjectList,
+  project: Project,
+): string[] {
+  return projects.slice(0, projects.indexOf(project)).map(({ path }) => path)
+}
+
 export function removeProject(
   list: ProjectList,
   folder: string,
@@ -185,22 +173,17 @@ export function removeProject(
   }
   return {
     list: remember(
-      list,
-      list.projects.filter(({ path }) => path !== project.path),
       {
-        id,
-        did: 'remove',
-        project,
-        above: list.projects
-          .slice(0, list.projects.indexOf(project))
-          .map(({ path }) => path),
+        ...list,
+        projects: list.projects.filter(({ path }) => path !== project.path),
       },
+      { id, did: 'remove', project, above: pathsAbove(list, project) },
     ),
     says: `${projectName(project.path)} is off the list. Its files are untouched.`,
   }
 }
 
-function movePath(
+export function movePath(
   projects: readonly Project[],
   from: string,
   to: string,
@@ -211,7 +194,7 @@ function movePath(
 }
 
 /** Says why a project cannot take another folder, or nothing when it can. */
-function refuseFolder(
+export function refuseFolder(
   list: ProjectList,
   from: string,
   to: string,
@@ -237,17 +220,15 @@ export function pointProject(
   const refusal = refuseFolder(list, from, to, real)
   if (refusal) return { list, says: refusal }
   return {
-    list: remember(list, movePath(list.projects, from, to), {
-      id,
-      did: 'find',
-      from,
-      to,
-    }),
+    list: remember(
+      { ...list, projects: movePath(list.projects, from, to) },
+      { id, did: 'find', from, to },
+    ),
     says: `Found the folder of ${projectName(to)}.`,
   }
 }
 
-function withIcon(
+export function withIcon(
   projects: readonly Project[],
   folder: string,
   icon: unknown,
@@ -259,7 +240,7 @@ function withIcon(
   })
 }
 
-function notAt(folder: string): string {
+export function notAt(folder: string): string {
   return `The list has no project at ${folder}.`
 }
 
@@ -279,106 +260,15 @@ export function setIcon(
     return { list, says: `${name} already has ${which}.` }
   }
   return {
-    list: remember(list, withIcon(list.projects, folder, icon), {
-      id,
-      did: 'icon',
-      path: folder,
-      ...(before !== undefined && { before }),
-    }),
+    list: remember(
+      { ...list, projects: withIcon(list.projects, folder, icon) },
+      {
+        id,
+        did: 'icon',
+        path: folder,
+        ...(before !== undefined && { before }),
+      },
+    ),
     says: `Changed the icon of ${name}.`,
   }
-}
-
-/** Remembers where windows were before they lined up. */
-export function rememberLineUp(
-  list: ProjectList,
-  windows: readonly PutBack[],
-  id: string,
-): ProjectList {
-  return remember(list, list.projects, { id, did: 'line-up', windows })
-}
-
-function putBack(
-  projects: readonly Project[],
-  project: Project,
-  above: readonly string[],
-): Project[] {
-  const neighbor = above.findLast((folder) =>
-    projects.some(({ path }) => path === folder),
-  )
-  const index = projects.findIndex(({ path }) => path === neighbor) + 1
-  return projects.toSpliced(index, 0, project)
-}
-
-function takeBack(list: ProjectList, change: Change, real: RealFolder): Answer {
-  if (change.did === 'add') {
-    const name = projectName(change.path)
-    const projects = list.projects.filter(({ path }) => path !== change.path)
-    return projects.length === list.projects.length
-      ? { list, says: `${name} is already off the list.` }
-      : { list: { ...list, projects }, says: `Undid adding ${name}.` }
-  }
-  if (change.did === 'remove') {
-    const { project, above } = change
-    const name = projectName(project.path)
-    if (list.projects.some(({ path }) => path === project.path)) {
-      return { list, says: `${name} is already on the list.` }
-    }
-    return {
-      list: { ...list, projects: putBack(list.projects, project, above) },
-      says: `Undid taking ${name} off the list.`,
-    }
-  }
-  if (change.did === 'icon') {
-    const { path: folder, before } = change
-    if (!list.projects.some(({ path }) => path === folder)) {
-      return { list, says: notAt(folder) }
-    }
-    return {
-      list: { ...list, projects: withIcon(list.projects, folder, before) },
-      says: `Undid changing the icon of ${projectName(folder)}.`,
-    }
-  }
-  if (change.did === 'line-up') {
-    const { windows } = change
-    return { list, says: 'Undid lining up the windows.', windows }
-  }
-  const { from, to } = change
-  const refusal = refuseFolder(list, to, from, real)
-  if (refusal) return { list, says: refusal }
-  return {
-    list: { ...list, projects: movePath(list.projects, to, from) },
-    says: `Undid finding the folder of ${projectName(to)}.`,
-  }
-}
-
-/**
- * Takes back one change, the last unless one is named. It works on the list as
- * it is now, so what another window did since stays.
- */
-export function undoChange(
-  list: ProjectList,
-  real: RealFolder,
-  id?: string,
-): Answer {
-  const change =
-    id === undefined
-      ? list.undo.at(-1)
-      : list.undo.find((entry) => isRecord(entry) && entry.id === id)
-  if (change === undefined) {
-    return {
-      list,
-      says: id
-        ? 'That change can no longer be undone.'
-        : 'There is nothing to undo.',
-    }
-  }
-  if (!isChange(change)) {
-    return {
-      list,
-      says: 'A newer Lobby made that change. Update Lobby to undo it.',
-    }
-  }
-  const rest = list.undo.filter((entry) => entry !== change)
-  return takeBack({ ...list, undo: rest }, change, real)
 }

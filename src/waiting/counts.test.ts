@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Session } from '../claude/sessions'
-import { countWaiting, isSame, nextWaiting, totalOf } from './counts'
+import { countWaiting, isSame, nextWaiting, totalOf, waitingIn } from './counts'
 
 describe('counting who waits', () => {
   let root: string
@@ -146,6 +146,21 @@ describe('counting who waits', () => {
     expect(
       await count([waitingIn('alpha/.claude/worktrees/gone')], ['alpha']),
     ).toEqual({ alpha: 1 })
+  })
+})
+
+describe('the number of a group', () => {
+  it('adds up its own projects, and counts two rows of one folder once', () => {
+    const counts = new Map([
+      ['/alpha', 2],
+      ['/bravo', 3],
+      ['/charlie', 4],
+    ])
+    const rows = ['/alpha', '/bravo', '/alpha', '/delta'].map((real) => ({
+      real,
+    }))
+
+    expect(waitingIn(counts, rows)).toBe(5)
   })
 })
 
