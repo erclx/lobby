@@ -78,9 +78,47 @@ export function projectRow(window: Page, name: string): Locator {
   })
 }
 
+/**
+ * Right-clicks a row and picks an entry. VS Code ignores a click in the moment
+ * a menu opens, and leaves it open.
+ */
+export async function chooseInMenu(
+  window: Page,
+  row: string,
+  entry: string,
+): Promise<void> {
+  await projectRow(window, row).click({ button: 'right' })
+  const item = window.getByRole('menuitem', { name: entry })
+  await expect(async () => {
+    await item.click({ timeout: 1_000 })
+    await expect(item).toBeHidden({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
+}
+
 /** The row the keyboard is on. */
 export function keyboardRow(window: Page): Locator {
   return lobbySection(window).locator('.monaco-list:focus .focused')
+}
+
+/**
+ * Presses keys one after another, with Shift for a capital or a question mark.
+ * Playwright types those without it, and VS Code then sees another key.
+ */
+export async function press(window: Page, keys: string): Promise<void> {
+  for (const key of keys) {
+    const shifted = key === '?' ? 'Slash' : key
+    await window.keyboard.press(/[A-Z?]/.test(key) ? `Shift+${shifted}` : key)
+  }
+}
+
+/** Presses keys, and waits for the row they lead to. */
+export async function pressTo(
+  window: Page,
+  keys: string,
+  name: string,
+): Promise<void> {
+  await press(window, keys)
+  await expect(keyboardRow(window)).toContainText(name)
 }
 
 /** Opens a closed project, and closes its window before Lobby runs in it. */

@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 
 import {
   bindKey,
+  chooseInMenu,
   expectNumber,
   goToRow,
   inputBox,
@@ -58,16 +59,6 @@ function inBravo(
   return { folder: 'repos/bravo', kind: 'interactive', status, pid }
 }
 
-/** VS Code ignores a click in the moment a menu opens, and leaves it open. */
-async function pressClose(window: Page, name: string): Promise<void> {
-  await projectRow(window, name).click({ button: 'right' })
-  const item = window.getByRole('menuitem', { name: 'Close window' })
-  await expect(async () => {
-    await item.click({ timeout: 1000 })
-    await expect(item).toBeHidden({ timeout: 1000 })
-  }).toPass({ timeout: 10_000 })
-}
-
 test.describe('with Claude Code', () => {
   test.use({ situation: 'projects' })
 
@@ -85,7 +76,7 @@ test.describe('with Claude Code', () => {
       // A new number has the rows drawn again, and a click then is refused
       await expectNumber(window, 'bravo', number)
 
-      await pressClose(window, 'bravo')
+      await chooseInMenu(window, 'bravo', 'Close window')
       const question = window.getByPlaceholder('Claude is running in bravo.')
       await expect(question).toBeVisible()
       await window.screenshot({ path: testInfo.outputPath('question.png') })
@@ -93,7 +84,7 @@ test.describe('with Claude Code', () => {
       await expect(question).toBeHidden()
       expect(bravo.isClosed()).toBe(false)
 
-      await pressClose(window, 'bravo')
+      await chooseInMenu(window, 'bravo', 'Close window')
       const closed = bravo.waitForEvent('close')
       await inputBox(window).getByText('Close the window').click()
       await closed
@@ -113,7 +104,7 @@ test.describe('with Claude Code', () => {
     ])
 
     const closed = bravo.waitForEvent('close')
-    await pressClose(window, 'bravo')
+    await chooseInMenu(window, 'bravo', 'Close window')
 
     await closed
     await expect(projectRow(window, 'bravo')).toContainText('closed')
@@ -130,7 +121,7 @@ test.describe('with Claude Code', () => {
     const pid = await openShell(window, home)
     await answerAsClaude(home, [inBravo('busy', pid)])
 
-    await pressClose(window, 'alpha')
+    await chooseInMenu(window, 'alpha', 'Close window')
     await expect(
       window.getByPlaceholder('Claude is running in alpha.'),
     ).toBeVisible()
@@ -151,7 +142,7 @@ test.describe('with sessions nobody can read', () => {
   }, testInfo) => {
     const { bravo } = await openBravo(desktop, window, home)
 
-    await pressClose(window, 'bravo')
+    await chooseInMenu(window, 'bravo', 'Close window')
     const question = window.getByPlaceholder('Could not check whether Claude')
     await expect(question).toBeVisible()
     await window.screenshot({ path: testInfo.outputPath('unsure.png') })
@@ -173,7 +164,7 @@ test.describe('without Claude Code', () => {
     const { bravo } = await openBravo(desktop, window, home)
 
     const closed = bravo.waitForEvent('close')
-    await pressClose(window, 'bravo')
+    await chooseInMenu(window, 'bravo', 'Close window')
 
     await closed
   })

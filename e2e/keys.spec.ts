@@ -9,6 +9,8 @@ import {
   lobbySection,
   message,
   paletteEntry,
+  press,
+  pressTo,
   projectNames,
   projectRow,
   typedNumber,
@@ -16,23 +18,6 @@ import {
 import { expect, test } from './support/window'
 
 const PROJECTS = ['alpha', 'bravo', 'charlie']
-
-/**
- * Presses keys one after another, with Shift for a capital or a question mark.
- * Playwright types those without it, and VS Code then sees another key.
- */
-async function press(window: Page, keys: string): Promise<void> {
-  for (const key of keys) {
-    const shifted = key === '?' ? 'Slash' : key
-    await window.keyboard.press(/[A-Z?]/.test(key) ? `Shift+${shifted}` : key)
-  }
-}
-
-/** Presses keys, and waits for the row they lead to. */
-async function pressTo(window: Page, keys: string, name: string) {
-  await press(window, keys)
-  await expect(keyboardRow(window)).toContainText(name)
-}
 
 function editor(window: Page) {
   return window.locator('.part.editor .monaco-editor')
