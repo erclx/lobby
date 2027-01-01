@@ -50,7 +50,7 @@ export function registerKeys(
     foldTheGroup: () => run('list.collapse'),
     async foldOrUnfold() {
       // On a project, VS Code would go to it instead
-      const row = await keyboard.ask()
+      const row = await keyboard.waitFor()
       if (row?.kind === 'group') await run('list.toggleExpand')
     },
   }

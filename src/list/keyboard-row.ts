@@ -20,6 +20,11 @@ export interface Selectable<R extends Row> {
 export interface KeyboardRow<R extends Row> {
   /** The row the keyboard is on, or nothing when the list gives no answer. */
   ask(): Promise<R | undefined>
+  /**
+   * The same, and waits for rows that are still to be drawn. A click can move
+   * the keyboard meanwhile, so it is only for a key that changes no project.
+   */
+  waitFor(): Promise<R | undefined>
   /** Runs what a key does once the key before it is done. */
   inTurn<T>(work: () => Promise<T>): Promise<T>
   /**
@@ -68,18 +73,23 @@ export function createKeyboardRow<R extends Row>(
     return more.length > 0 ? undefined : row
   }
 
+  async function look(isPatient: boolean): Promise<R | undefined> {
+    const end = performance.now() + patience
+    do {
+      const wasSettled = list.isSettled()
+      const draws = list.draws()
+      const row = await askOnce()
+      if (list.draws() === draws && (row || wasSettled || !isPatient)) {
+        return row
+      }
+      await pause(PAUSE_MS)
+    } while (performance.now() < end)
+    return undefined
+  }
+
   return {
-    async ask() {
-      const end = performance.now() + patience
-      do {
-        const wasSettled = list.isSettled()
-        const draws = list.draws()
-        const row = await askOnce()
-        if (list.draws() === draws && (row || wasSettled)) return row
-        await pause(PAUSE_MS)
-      } while (performance.now() < end)
-      return undefined
-    },
+    ask: () => look(false),
+    waitFor: () => look(true),
 
     inTurn(work) {
       const turn = last.then(work)

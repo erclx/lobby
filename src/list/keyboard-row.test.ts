@@ -112,9 +112,16 @@ describe('the row the keyboard is on', () => {
       if (toggles === 20) list.endDrawing()
     }
 
-    const row = await createKeyboardRow(list).ask()
+    const row = await createKeyboardRow(list).waitFor()
 
     expect(row?.key).toBe('bravo')
+  })
+
+  it('is nothing for a key that must not wait for the rows', async () => {
+    const list = fakeList('alpha', 'bravo')
+    list.announceDrawing()
+
+    expect(await createKeyboardRow(list).ask()).toBeUndefined()
   })
 
   it('is nothing when the list never stops drawing', async () => {

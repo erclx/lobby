@@ -425,7 +425,7 @@ export function registerCommands({
 
   /** Goes into a group, and does what a click does on any other row. */
   async function goInto(): Promise<void> {
-    const row = await keyboard.ask()
+    const row = await keyboard.waitFor()
     if (!row) return
     await vscode.commands.executeCommand(
       row.kind === 'group' ? 'list.expand' : 'list.select',
