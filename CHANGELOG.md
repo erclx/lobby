@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.4](https://github.com/erclx/lobby/compare/v0.0.3...v0.0.4) (2027-01-01)
+
+
+### Features
+
+* **list:** order projects and put them in groups ([#27](https://github.com/erclx/lobby/issues/27)) ([b21ba4e](https://github.com/erclx/lobby/commit/b21ba4ecb67417cffebe4ebcd2914c366f1e9f36))
+
+
+### Bug Fixes
+
+* **list:** refuse a click that lost its project ([#29](https://github.com/erclx/lobby/issues/29)) ([5e49bc2](https://github.com/erclx/lobby/commit/5e49bc2c49d2a2927f52ff3d3e6f9a9615fd6bf5))
+* **list:** stop a false warning and keep hover text on a refresh ([#26](https://github.com/erclx/lobby/issues/26)) ([bb30e39](https://github.com/erclx/lobby/commit/bb30e392d65acd8085202b72d7237af6deb4d367))
+
 ## [0.0.3](https://github.com/erclx/lobby/compare/v0.0.2...v0.0.3) (2026-12-31)
 
 
