@@ -13,7 +13,7 @@ Owns the shortcuts, from their entries in `package.json` to the row each one act
 
 VS Code names the selected row alone, never the one the keyboard is on. Lobby has VS Code toggle the selection of the keyboard's row, reads which row changed, and toggles it back, all within a few milliseconds.
 
-- Rows are compared by folder, since drawing them again makes new objects
+- Rows are compared by `key`, which is a project's folder or a group's id, since drawing them again makes new objects
 - When no row changed, or the selection did not come back as it was, the key does nothing
 - A selected row reads as not selected while VS Code draws the rows, so Lobby asks again when they were drawn meanwhile
 - Keys wait for each other, so a second `dd` asks once the first is done
@@ -32,6 +32,10 @@ VS Code forgets every row while it draws them again, for a few milliseconds. A c
 - Such a click passes an empty argument, and the Command Palette and a key of your own pass none. `registerCommand` tells the two apart by their number.
 - Each command under `view/item/context` in `package.json` then does nothing and says so, so a new one is covered from the start
 - A button beside the title passes an empty argument too, whenever no row has the keyboard, and runs as always
+
+### `Enter` and `l` on a group
+
+Both carry `lobby.goToTheProject`. `Enter` folds and unfolds a group as a click does, and `l` passes `"unfold": true`, which only unfolds.
 
 ### Who gets a key
 
