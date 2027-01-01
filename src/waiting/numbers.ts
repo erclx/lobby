@@ -5,14 +5,14 @@ import {
   type Machine,
   readSessions,
 } from '../claude/sessions'
-import { type ListView, rowAddress } from '../list/view'
+import { groupAddress, type ListView, rowAddress } from '../list/view'
 import type { Switcher } from '../windows/go'
 import {
   type Counts,
   countWaiting,
-  isSame,
   nextWaiting,
   totalOf,
+  waitingIn,
 } from './counts'
 import { createReader } from './reader'
 
@@ -43,6 +43,8 @@ export function createNumbers(
 ): vscode.Disposable {
   let answer: ClaudeAnswer | undefined
   let counts = NOBODY
+  /** The number on each row, by the row's address. */
+  let badges: ReadonlyMap<string, number> = new Map()
   let updates = 0
   let isSlow = false
   const changed = new vscode.EventEmitter<vscode.Uri[]>()
@@ -87,6 +89,24 @@ export function createNumbers(
     total.show()
   }
 
+  /** Hangs a number on each project that waits, and on a folded group of them. */
+  function drawBadges(): void {
+    const next = new Map<string, number>(
+      [...counts].map(([real, count]) => [rowAddress(real).toString(), count]),
+    )
+    for (const { group, projects } of view.folded) {
+      const waiting = waitingIn(counts, projects)
+      if (waiting > 0) next.set(groupAddress(group).toString(), waiting)
+    }
+    const before = badges
+    badges = next
+    const touched = [...new Set([...before.keys(), ...next.keys()])].filter(
+      (address) => before.get(address) !== next.get(address),
+    )
+    if (touched.length === 0) return
+    changed.fire(touched.map((address) => vscode.Uri.parse(address)))
+  }
+
   /** Counts again, from what Claude Code said last and the list as it is now. */
   async function update(): Promise<void> {
     updates += 1
@@ -100,11 +120,8 @@ export function createNumbers(
         : NOBODY
     // A later answer can be counted first, and an older one must not cover it
     if (mine !== updates) return
-    if (!isSame(counts, next)) {
-      const touched = new Set([...counts.keys(), ...next.keys()])
-      counts = next
-      changed.fire([...touched].map(rowAddress))
-    }
+    counts = next
+    drawBadges()
     view.showWaiting(counts, reason())
     drawTotal()
   }
@@ -148,12 +165,8 @@ export function createNumbers(
     vscode.window.registerFileDecorationProvider({
       onDidChangeFileDecorations: changed.event,
       provideFileDecoration(uri) {
-        for (const [real, count] of counts) {
-          if (rowAddress(real).toString() === uri.toString()) {
-            return badge(count)
-          }
-        }
-        return undefined
+        const count = badges.get(uri.toString())
+        return count === undefined ? undefined : badge(count)
       },
     }),
     view.onDidRefresh(() => void update()),

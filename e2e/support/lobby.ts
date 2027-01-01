@@ -61,10 +61,20 @@ export async function goToRow(window: Page): Promise<void> {
   await expect(keyboardRow(window)).toBeVisible()
 }
 
-/** One project's row, by the name of its folder. */
+/**
+ * Goes to a list with more rows than fit, and folds the files above it. VS Code
+ * draws no row that is out of sight, and a list that scrolls moves a drop.
+ */
+export async function goToLongList(window: Page): Promise<void> {
+  await goToRow(window)
+  await window.getByRole('button', { name: /^Explorer Section/ }).click()
+  await goToRow(window)
+}
+
+/** The row of a project, by the name of its folder, or of a group by its own. */
 export function projectRow(window: Page, name: string): Locator {
   return lobbySection(window).getByRole('treeitem', {
-    name: new RegExp(`^${name},`),
+    name: new RegExp(`^${name}(,|$)`),
   })
 }
 
@@ -82,7 +92,7 @@ export async function openAndLose(window: Page, name: string): Promise<void> {
   await page.close()
 }
 
-/** The names on the list from top to bottom, whatever else each row says. */
+/** The names in sight from top to bottom, groups too, whatever else each row says. */
 export function projectNames(window: Page): Locator {
   return lobbySection(window).getByRole('treeitem').locator('.label-name')
 }

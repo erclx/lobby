@@ -25,6 +25,10 @@ interface Setup {
   folders: readonly [string, ...string[]]
   /** The ones on the list. Without it, Lobby has never run. */
   list?: readonly string[]
+  /** Groups on the list, each by its name and with its projects. */
+  groups?: Readonly<
+    Record<string, { isFolded?: boolean; projects: readonly string[] }>
+  >
   /** Icons by project, with each image given from the made-up home folder. */
   icons?: Readonly<Record<string, Icon>>
   /** The images there are, each by its color. */
@@ -42,6 +46,7 @@ const BRAVO = 'repos/bravo'
 const CHARLIE = 'repos/charlie'
 const DELTA = 'repos/delta'
 const ECHO = 'repos/tools/echo'
+const FOXTROT = 'repos/tools/foxtrot'
 
 const ASKING: Omit<MadeUpSession, 'folder'> = {
   kind: 'interactive',
@@ -92,6 +97,21 @@ const SITUATIONS = {
       { folder: BRAVO, kind: 'background', status: 'busy', state: 'working' },
       ...Array.from({ length: 11 }, () => ({ folder: CHARLIE, ...ASKING })),
       { folder: `${DELTA}/.claude/worktrees/fix`, ...ASKING },
+    ],
+  },
+  groups: {
+    folders: [ALPHA, BRAVO, CHARLIE, DELTA, ECHO, FOXTROT, 'repos/golf'],
+    list: [ALPHA, BRAVO, CHARLIE, DELTA, ECHO, FOXTROT],
+    groups: {
+      Work: { projects: [CHARLIE, DELTA] },
+      Hobby: { isFolded: true, projects: [ECHO, FOXTROT] },
+      Later: { projects: [] },
+    },
+    claude: [
+      { folder: CHARLIE, ...ASKING },
+      { folder: ECHO, ...ASKING },
+      { folder: FOXTROT, ...ASKING },
+      { folder: FOXTROT, ...ASKING },
     ],
   },
   'counts-off': {
@@ -229,6 +249,7 @@ export async function buildSituation(
   const {
     folders,
     list,
+    groups = {},
     icons = {},
     images = {},
     claude = [],
@@ -268,14 +289,31 @@ export async function buildSituation(
   if (list) {
     const projects = list.map((folder) => {
       const icon = icons[folder]
+      const group = Object.keys(groups).find((name) =>
+        groups[name]?.projects.includes(folder),
+      )
       return {
         path: path.join(home, folder),
+        ...(group && { group }),
         ...(icon && { icon: placeIcon(icon, home) }),
       }
     })
     await writeFile(
       path.join(lobby, 'list.json'),
-      JSON.stringify({ ...NEW_LIST, projects }),
+      JSON.stringify({
+        ...NEW_LIST,
+        projects,
+        ...(Object.keys(groups).length > 0 && {
+          groups: Object.entries(groups).map(
+            ([name, { isFolded = false }]) => ({
+              // Lobby makes up an id, and a name does for one nobody renamed
+              id: name,
+              name,
+              isFolded,
+            }),
+          ),
+        }),
+      }),
     )
   }
   return {

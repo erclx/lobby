@@ -3,13 +3,17 @@ import { isDeepStrictEqual } from 'node:util'
 
 import * as vscode from 'vscode'
 
-import { type Counts, isSame, totalOf } from '../waiting/counts'
+import { type Counts, isSame, totalOf, waitingIn } from '../waiting/counts'
 import { type ProjectState, type Switcher, thisWindow } from '../windows/go'
 import { isGone, realFolder } from './folder'
+import { createFolds } from './folds'
+import { arrange, foldGroup, groupsOf } from './groups'
 import { drawIcon, type DrawnIcon } from './icon'
 import { showLatest } from './latest'
 import {
+  type Group,
   isListed,
+  type Project,
   type ProjectList,
   projectName,
   shortFolder,
@@ -23,7 +27,11 @@ const TITLE = 'Lobby'
 
 export interface ProjectRow {
   kind: 'project'
+  /** What tells its row from the others, however often they are drawn again. */
+  key: string
   folder: string
+  /** The `id` of the group it is in. */
+  group: string | undefined
   /** The folder its links lead to, which two rows can share. */
   real: string
   isGone: boolean
@@ -36,24 +44,37 @@ export interface ProjectRow {
 
 interface AddRow {
   kind: 'add'
+  key: string
   folder: string
 }
 
-export type Row = ProjectRow | AddRow
+export interface GroupRow {
+  kind: 'group'
+  key: string
+  /** The `id` of the group. */
+  group: string
+  name: string
+  projects: readonly ProjectRow[]
+}
+
+export type Row = ProjectRow | AddRow | GroupRow
 
 /** What one look at the list found. */
 interface Reading {
   rows: Row[]
+  groups: readonly Group[]
   state: 'ready' | 'unreadable'
   message?: string
 }
 
 export interface ListView extends vscode.Disposable {
   readonly isVisible: boolean
-  /** The projects as they show now, for a command that offers a choice. */
+  /** Every project in the order of the rows, those in a folded group too. */
   readonly projects: readonly ProjectRow[]
-  /** Every row as it shows now, from top to bottom. */
+  /** Every row in sight, from top to bottom. */
   readonly rows: readonly Row[]
+  /** The groups that are folded, whose projects are out of sight. */
+  readonly folded: readonly GroupRow[]
   /** The rows selected, which says nothing about where the keyboard is. */
   readonly selected: readonly Row[]
   /** Grows with every step of drawing the rows, when `selected` can miss some. */
@@ -65,14 +86,17 @@ export interface ListView extends vscode.Disposable {
   refresh(): Promise<void>
   /** Draws the rows again from what is in memory. */
   redraw(): void
-  /** Fires after each refresh, when other projects can be on the list. */
+  /** Fires after each refresh and each fold, when other rows can be in sight. */
   readonly onDidRefresh: vscode.Event<void>
   /** Shows how many sessions wait, or why nobody knows. */
   showWaiting(counts: Counts, why?: string): void
   /** Puts the keyboard on the open project, or else on the first row. */
   focus(): Promise<void>
-  /** Puts the keyboard on the row of a folder, or else on the first one. */
-  focusRow(folder?: string): Promise<void>
+  /**
+   * Puts the keyboard on a row by its key, or else on the first one. A project
+   * in a folded group leads to the group, which stays folded.
+   */
+  focusRow(key?: string): Promise<void>
   /** Shows the number being typed beside the title, or nothing once it is gone. */
   showNumber(text: string): Promise<void>
 }
@@ -90,6 +114,43 @@ export function rowAddress(real: string): vscode.Uri {
   return vscode.Uri.file(real).with({ scheme: 'lobby' })
 }
 
+/** The address the number of a folded group hangs on, as `rowAddress` is a project's. */
+export function groupAddress(id: string): vscode.Uri {
+  return vscode.Uri.from({
+    scheme: 'lobby',
+    authority: 'group',
+    path: `/${id}`,
+  })
+}
+
+/** The key of a group's row. No folder starts this way, so it is never one. */
+export function groupKey(id: string): string {
+  return `group:${id}`
+}
+
+async function buildProject(
+  project: Project,
+  group: Group | undefined,
+  projects: readonly Project[],
+): Promise<ProjectRow> {
+  const [gone, { icon, missing }] = await Promise.all([
+    isGone(project.path),
+    drawIcon(project.icon),
+  ])
+  return {
+    kind: 'project',
+    key: project.path,
+    folder: project.path,
+    group: group?.id,
+    real: realFolder(project.path),
+    isGone: gone,
+    where: tellApart(project, projects, homedir()),
+    icon,
+    missingImages: missing,
+  }
+}
+
+/** The rows outside every group, and the groups with the rows inside them. */
 async function buildRows(list: ProjectList): Promise<Row[]> {
   // Two rows of one path would stop VS Code from drawing any
   const projects = [
@@ -97,26 +158,24 @@ async function buildRows(list: ProjectList): Promise<Row[]> {
       list.projects.map((project) => [project.path, project]),
     ).values(),
   ]
-  const rows: Row[] = await Promise.all(
-    projects.map(async (project) => {
-      const [gone, { icon, missing }] = await Promise.all([
-        isGone(project.path),
-        drawIcon(project.icon),
-      ])
-      return {
-        kind: 'project' as const,
-        folder: project.path,
-        real: realFolder(project.path),
-        isGone: gone,
-        where: tellApart(project, projects, homedir()),
-        icon,
-        missingImages: missing,
-      }
-    }),
-  )
+  const { loose, groups } = arrange({ ...list, projects })
+  const build = (some: readonly Project[], group?: Group) =>
+    Promise.all(some.map((project) => buildProject(project, group, projects)))
+  const rows: Row[] = [
+    ...(await build(loose)),
+    ...(await Promise.all(
+      groups.map(async ({ group, projects: inside }) => ({
+        kind: 'group' as const,
+        key: groupKey(group.id),
+        group: group.id,
+        name: group.name,
+        projects: await build(inside, group),
+      })),
+    )),
+  ]
   const here = openFolder()
   if (rows.length > 0 && here && !isListed(list, here, realFolder)) {
-    rows.unshift({ kind: 'add', folder: here })
+    rows.unshift({ kind: 'add', key: 'add', folder: here })
   }
   return rows
 }
@@ -140,8 +199,8 @@ function contextOf(state: ProjectState, isGone: boolean): string {
   return state === 'here' || state === 'open' ? 'projectOpen' : 'project'
 }
 
-/** What a click on a row runs. */
-export function clickOn(row: Row): vscode.Command {
+/** What a click on a row runs, but for a group, which VS Code folds itself. */
+export function clickOn(row: ProjectRow | AddRow): vscode.Command {
   if (row.kind === 'add') {
     return { command: 'lobby.addThisProject', title: 'Add this project' }
   }
@@ -184,6 +243,42 @@ function drawProject(
   return item
 }
 
+/** What a group says beside its name, which is most while it is folded. */
+function aboutGroup(
+  { projects }: GroupRow,
+  isFolded: boolean,
+  stateOf: (real: string) => ProjectState,
+): string[] {
+  if (projects.length === 0) return ['empty']
+  if (!isFolded) return []
+  const states = new Set(projects.map(({ real }) => stateOf(real)))
+  return [
+    projects.length === 1 ? '1 project' : `${projects.length} projects`,
+    ...(['here', 'opening'] as const).filter((state) => states.has(state)),
+  ]
+}
+
+function drawGroup(
+  row: GroupRow,
+  id: string,
+  isFolded: boolean,
+  about: readonly string[],
+  waiting: number,
+): vscode.TreeItem {
+  const { Collapsed, Expanded } = vscode.TreeItemCollapsibleState
+  const item = new vscode.TreeItem(row.name, isFolded ? Collapsed : Expanded)
+  item.id = id
+  item.resourceUri = groupAddress(row.group)
+  item.description = about.join(', ')
+  item.tooltip = [
+    row.name,
+    ...about,
+    ...(isFolded && waiting > 0 ? [`${waiting} waiting`] : []),
+  ].join(', ')
+  item.contextValue = 'group'
+  return item
+}
+
 function drawAdd(row: AddRow): vscode.TreeItem {
   const { folder } = row
   const item = new vscode.TreeItem('Add this project')
@@ -204,23 +299,76 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   let aboutList: string | undefined
   const changed = new vscode.EventEmitter<void>()
   const refreshed = new vscode.EventEmitter<void>()
+  const folds = createFolds({
+    save: async (id, isFolded) => {
+      await store.change((list) => ({
+        list: foldGroup(list, id, isFolded),
+        says: '',
+      }))
+    },
+    refresh: () => void refresh(),
+  })
   const tree = vscode.window.createTreeView<Row>(LIST, {
     treeDataProvider: {
       onDidChangeTreeData: changed.event,
       getChildren(row) {
         draws += 1
-        return row ? [] : [...rows]
+        if (!row) return [...rows]
+        return row.kind === 'group' ? [...row.projects] : []
       },
       // VS Code asks for it before it can go to a row
-      getParent: () => undefined,
+      getParent: groupAround,
       getTreeItem(row) {
         draws += 1
         if (row.kind === 'add') return drawAdd(row)
-        const waiting = counts.get(row.real) ?? 0
-        return drawProject(row, switcher.stateOf(row.real), waiting)
+        if (row.kind === 'project') {
+          const waiting = counts.get(row.real) ?? 0
+          return drawProject(row, switcher.stateOf(row.real), waiting)
+        }
+        const isFolded = folds.isFolded(row.group)
+        return drawGroup(
+          row,
+          folds.rowId(row.group),
+          isFolded,
+          aboutGroup(row, isFolded, switcher.stateOf),
+          waitingIn(counts, row.projects),
+        )
       },
     },
   })
+
+  /** The group a project is in, as its row shows now. */
+  function groupAround(row: Row): GroupRow | undefined {
+    if (row.kind !== 'project' || row.group === undefined) return undefined
+    return rows
+      .filter((other) => other.kind === 'group')
+      .find((other) => other.group === row.group)
+  }
+
+  function projectRows(): ProjectRow[] {
+    return rows.flatMap((row) => {
+      if (row.kind === 'group') return row.projects
+      return row.kind === 'project' ? [row] : []
+    })
+  }
+
+  function isFoldedGroup(row: Row): row is GroupRow {
+    return row.kind === 'group' && folds.isFolded(row.group)
+  }
+
+  /** Saves a fold that VS Code already shows, and tells what it hides. */
+  async function fold(row: Row, isFolded: boolean): Promise<void> {
+    if (row.kind !== 'group' || folds.isFolded(row.group) === isFolded) return
+    const saving = folds.fold(row.group, isFolded)
+    changed.fire()
+    refreshed.fire()
+    try {
+      await saving
+    } catch (error) {
+      if (!(error instanceof ListError)) throw error
+      void vscode.window.showErrorMessage(error.message)
+    }
+  }
 
   /** Puts what waits above the rows, or in the title when those are folded. */
   function drawAround(): void {
@@ -231,13 +379,18 @@ export function createListView(store: Store, switcher: Switcher): ListView {
     const title = tree.visible || total === 0 ? TITLE : `${TITLE} (${total})`
     if (tree.title !== title) tree.title = title
   }
-  const watching = tree.onDidChangeVisibility(drawAround)
+  const watching = vscode.Disposable.from(
+    tree.onDidChangeVisibility(drawAround),
+    tree.onDidCollapseElement(({ element }) => fold(element, true)),
+    tree.onDidExpandElement(({ element }) => fold(element, false)),
+  )
 
   async function read(): Promise<Reading> {
     try {
       const { list, isNewer } = await store.read()
       return {
         rows: await buildRows(list),
+        groups: groupsOf(list),
         state: 'ready',
         ...(isNewer && {
           message: NEWER_LIST,
@@ -245,7 +398,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       }
     } catch (error) {
       if (!(error instanceof ListError)) throw error
-      return { rows: [], state: 'unreadable' }
+      return { rows: [], groups: [], state: 'unreadable' }
     }
   }
 
@@ -258,6 +411,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
   async function show(next: Reading): Promise<void> {
     const isNew = !isDeepStrictEqual(rows, next.rows)
     if (isNew) rows = next.rows
+    const isRefolded = folds.read(next.groups)
     aboutList = next.message
     drawAround()
     await vscode.commands.executeCommand(
@@ -266,7 +420,7 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       next.state,
     )
     // Drawing a row takes away the hover text it shows or is about to show
-    if (isNew) changed.fire()
+    if (isNew || isRefolded) changed.fire()
     refreshed.fire()
   }
 
@@ -274,8 +428,11 @@ export function createListView(store: Store, switcher: Switcher): ListView {
 
   /** Puts the keyboard on a row, or on the section when it has none. */
   async function moveTo(row: Row | undefined): Promise<void> {
+    const around = row && groupAround(row)
+    // Going to a project inside would unfold its group, in every window
+    const target = around && isFoldedGroup(around) ? around : row
     // Opening a folded section alone leaves the keys dead until it has rows
-    if (row) await tree.reveal(row, { select: false, focus: true })
+    if (target) await tree.reveal(target, { select: false, focus: true })
     else await vscode.commands.executeCommand(`${LIST}.focus`)
   }
 
@@ -284,10 +441,17 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       return tree.visible
     },
     get projects() {
-      return rows.filter((row) => row.kind === 'project')
+      return projectRows()
     },
     get rows() {
-      return rows
+      return rows.flatMap((row) =>
+        row.kind === 'group' && !folds.isFolded(row.group)
+          ? [row, ...row.projects]
+          : [row],
+      )
+    },
+    get folded() {
+      return rows.filter(isFoldedGroup)
     },
     get selected() {
       return tree.selection
@@ -310,12 +474,13 @@ export function createListView(store: Store, switcher: Switcher): ListView {
       const here = openFolder()
       const real = here && realFolder(here)
       await moveTo(
-        rows.find((row) => row.kind === 'project' && row.real === real) ??
-          rows[0],
+        projectRows().find((project) => project.real === real) ?? rows[0],
       )
     },
-    focusRow: (folder) =>
-      moveTo(rows.find((row) => row.folder === folder) ?? rows[0]),
+    focusRow: (key) =>
+      moveTo(
+        [...rows, ...projectRows()].find((row) => row.key === key) ?? rows[0],
+      ),
     async showNumber(text) {
       // Shown last, so a key pressed on seeing it already counts as typing one
       await vscode.commands.executeCommand(

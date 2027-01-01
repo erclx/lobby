@@ -308,6 +308,11 @@ export function registerCommands({
       void vscode.window.showInformationMessage(`There is no row ${place}.`)
       return
     }
+    if (row.kind === 'group') {
+      await view.focusRow(row.key)
+      await vscode.commands.executeCommand('list.toggleExpand')
+      return
+    }
     const { command, arguments: args = [] } = clickOn(row)
     // Not waited for, as after a click, or the next key would wait for a window
     void vscode.commands.executeCommand(command, ...args)
@@ -343,10 +348,10 @@ export function registerCommands({
     // Never the project in front instead, which the person did not point at
     if (row?.kind !== 'project') return
     const { rows } = view
-    const place = rows.findIndex(({ folder }) => folder === row.folder)
+    const place = rows.findIndex(({ key }) => key === row.key)
     const next = rows[place + 1] ?? rows[place - 1]
     await takeOff(row.folder)
-    await view.focusRow(next?.folder)
+    await view.focusRow(next?.key)
   }
 
   async function chooseGone(): Promise<string | undefined> {

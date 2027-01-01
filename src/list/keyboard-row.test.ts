@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { createKeyboardRow } from './keyboard-row'
 
 /** A list that keeps what VS Code keeps, being the keyboard and the selection. */
-function fakeList(...folders: readonly string[]) {
-  let rows = folders.map((folder) => ({ folder }))
+function fakeList(...keys: readonly string[]) {
+  let rows = keys.map((key) => ({ key }))
   let selected: string[] = []
   let draws = 0
   /** While VS Code draws the list again, no row can be read as selected. */
   let isDrawing = false
   const list = {
-    keyboard: folders[0],
+    keyboard: keys[0],
     /** Runs before each toggle, as whatever else happens in the window. */
     meanwhile: () => {},
     select(...picked: readonly string[]) {
@@ -24,19 +24,19 @@ function fakeList(...folders: readonly string[]) {
       rows = rows.map((row) => ({ ...row }))
       isDrawing = false
     },
-    remove(folder: string) {
-      rows = rows.filter((row) => row.folder !== folder)
-      list.keyboard = rows[0]?.folder
+    remove(key: string) {
+      rows = rows.filter((row) => row.key !== key)
+      list.keyboard = rows[0]?.key
     },
     draws: () => draws,
     selected: () =>
-      isDrawing ? [] : rows.filter(({ folder }) => selected.includes(folder)),
+      isDrawing ? [] : rows.filter(({ key }) => selected.includes(key)),
     async toggle() {
       list.meanwhile()
       const { keyboard } = list
       if (keyboard === undefined) return
       selected = selected.includes(keyboard)
-        ? selected.filter((folder) => folder !== keyboard)
+        ? selected.filter((key) => key !== keyboard)
         : [...selected, keyboard]
     },
   }
@@ -50,7 +50,7 @@ describe('the row the keyboard is on', () => {
 
     const row = await createKeyboardRow(list).ask()
 
-    expect(row?.folder).toBe('bravo')
+    expect(row?.key).toBe('bravo')
   })
 
   it('is found when another row was clicked last', async () => {
@@ -60,7 +60,7 @@ describe('the row the keyboard is on', () => {
 
     const row = await createKeyboardRow(list).ask()
 
-    expect(row?.folder).toBe('bravo')
+    expect(row?.key).toBe('bravo')
   })
 
   it('is found when it is the one selected', async () => {
@@ -69,7 +69,7 @@ describe('the row the keyboard is on', () => {
 
     const row = await createKeyboardRow(list).ask()
 
-    expect(row?.folder).toBe('alpha')
+    expect(row?.key).toBe('alpha')
   })
 
   it('leaves the selection as it was', async () => {
@@ -79,7 +79,7 @@ describe('the row the keyboard is on', () => {
 
     await createKeyboardRow(list).ask()
 
-    expect(list.selected()).toEqual([{ folder: 'alpha' }])
+    expect(list.selected()).toEqual([{ key: 'alpha' }])
   })
 
   it('is found when the rows are drawn again meanwhile', async () => {
@@ -93,7 +93,7 @@ describe('the row the keyboard is on', () => {
 
     const row = await createKeyboardRow(list).ask()
 
-    expect(row?.folder).toBe('bravo')
+    expect(row?.key).toBe('bravo')
   })
 
   it('is nothing when the list never stops drawing', async () => {
@@ -131,8 +131,8 @@ describe('a key pressed before the last one is done', () => {
     const taken: (string | undefined)[] = []
     const takeOff = async () => {
       const row = await keyboard.ask()
-      taken.push(row?.folder)
-      if (row) list.remove(row.folder)
+      taken.push(row?.key)
+      if (row) list.remove(row.key)
     }
 
     await Promise.all([keyboard.inTurn(takeOff), keyboard.inTurn(takeOff)])

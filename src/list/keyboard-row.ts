@@ -1,6 +1,6 @@
 /** What tells one row from another, however often the list is drawn again. */
 interface Row {
-  folder: string
+  key: string
 }
 
 /** The list as VS Code shows it, down to what this needs of it. */
@@ -31,7 +31,7 @@ function difference<R extends Row>(
   some: readonly R[],
   others: readonly R[],
 ): R[] {
-  return some.filter((row) => !others.some((o) => o.folder === row.folder))
+  return some.filter((row) => !others.some((o) => o.key === row.key))
 }
 
 /** The rows that are selected in one of two moments alone. */
